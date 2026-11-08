@@ -3,6 +3,12 @@ import { forwardRef, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { formatPrice } from '@/lib/api';
 import { tr, type Lang } from '@/lib/locale';
+import {
+    ORDER_STATUS_STYLE,
+    PAYMENT_STATUS_STYLE,
+    orderStatusLabel,
+    paymentStatusLabel,
+} from '@/lib/order-ui';
 
 /** ABA-verified payment details echoed on the receipt. */
 export type VerifiedReceipt = {
@@ -34,10 +40,15 @@ export type OrderInfo = {
     paid: boolean;
     /** Paid by bank QR with an uploaded receipt — staff still have to check it. */
     reviewing?: boolean;
+    /** Order / payment status (from the order); guessed from `paid` if absent. */
+    status?: string;
+    paymentStatus?: string;
     items: {
         name: string;
         variant: string;
         colorHex: string | null;
+        size?: string | null;
+        colorName?: string | null;
         qty: number;
         unitPrice: number;
         lineTotal: number;
@@ -58,6 +69,8 @@ export const ReceiptCard = forwardRef<
     }
 >(function ReceiptCard({ lang, orderInfo, receipt, brandName, logoUrl }, ref) {
     const paidNow = orderInfo.paid || !!receipt;
+    const orderStatus = orderInfo.status ?? (paidNow ? 'paid' : 'pending');
+    const payStatus = orderInfo.paymentStatus ?? (paidNow ? 'paid' : 'unpaid');
     const orderDate = new Date(orderInfo.date).toLocaleString(
         lang === 'km' ? 'km-KH' : 'en-US',
         {
@@ -111,6 +124,25 @@ export const ReceiptCard = forwardRef<
                 <p className="mt-3 text-3xl font-extrabold text-(--brand)">
                     {formatPrice(orderInfo.total)}
                 </p>
+                {/* Where the order stands — order + payment, in plain words */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            ORDER_STATUS_STYLE[orderStatus] ??
+                            'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                    >
+                        {tr(lang, 'rcOrder')}: {orderStatusLabel(lang, orderStatus)}
+                    </span>
+                    <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            PAYMENT_STATUS_STYLE[payStatus] ??
+                            'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                        }`}
+                    >
+                        {tr(lang, 'rcPayment')}: {paymentStatusLabel(lang, payStatus)}
+                    </span>
+                </div>
             </div>
 
             {/* Perforated divider */}
@@ -171,31 +203,44 @@ export const ReceiptCard = forwardRef<
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                     {tr(lang, 'productDetails')}
                 </h3>
-                <dl className="mt-3 space-y-2.5">
-                    {orderInfo.items.map((it, i) => (
-                        <div
-                            key={i}
-                            className="flex items-start justify-between gap-4 text-sm"
-                        >
-                            <dt className="flex min-w-0 items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
-                                {it.colorHex && (
-                                    <span
-                                        className="inline-block size-3 shrink-0 rounded-full border border-black/10 dark:border-white/20"
-                                        style={{ backgroundColor: it.colorHex }}
-                                    />
-                                )}
-                                <span className="min-w-0">
-                                    {it.name}
-                                    {it.variant ? ` · ${it.variant}` : ''}
-                                    <span className="text-zinc-400"> × {it.qty}</span>
-                                </span>
-                            </dt>
-                            <dd className="text-right font-medium text-zinc-900 dark:text-zinc-100">
-                                {formatPrice(it.lineTotal)}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+                <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {orderInfo.items.map((it, i) => {
+                        // "Brown · Size L" — receipts made before size/colour
+                        // were kept fall back to the combined label.
+                        const parts =
+                            it.size || it.colorName
+                                ? [it.colorName, it.size ? `${tr(lang, 'size')} ${it.size}` : null]
+                                : [it.variant];
+                        return (
+                            <li key={i} className="py-2.5 text-sm">
+                                <div className="flex items-start justify-between gap-4">
+                                    <p className="min-w-0 font-semibold text-zinc-900 dark:text-zinc-100">
+                                        {it.name}
+                                    </p>
+                                    <p className="shrink-0 font-semibold text-zinc-900 dark:text-zinc-100">
+                                        {formatPrice(it.lineTotal)}
+                                    </p>
+                                </div>
+                                <div className="mt-1 flex items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                        {it.colorHex && (
+                                            <span
+                                                className="inline-block size-3 shrink-0 rounded-full border border-black/10 dark:border-white/20"
+                                                style={{ backgroundColor: it.colorHex }}
+                                            />
+                                        )}
+                                        <span className="truncate">
+                                            {parts.filter(Boolean).join(' · ')}
+                                        </span>
+                                    </span>
+                                    <span className="shrink-0">
+                                        {tr(lang, 'qty')} {it.qty} × {formatPrice(it.unitPrice)}
+                                    </span>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
                 <dl className="mt-3 space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                     {row(tr(lang, 'subtotal'), formatPrice(orderInfo.subtotal))}
                     {row(

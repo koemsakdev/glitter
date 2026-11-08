@@ -304,6 +304,20 @@ export class OrderEntity {
   @Column({ type: 'boolean', default: true, name: 'stock_held' })
   stockHeld!: boolean;
 
+  /**
+   * Secret key handed only to the shopper who placed an online order — a
+   * guest needs it (not a guessable order number / phone) to view or edit
+   * the order later. Never selected unless asked for.
+   */
+  @Column({
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    name: 'access_token',
+    select: false,
+  })
+  accessToken!: string | null;
+
   @Column({ type: 'text', nullable: true })
   note!: string | null;
 

@@ -83,6 +83,8 @@ export interface OrderListResponse {
 
 export interface OrderDetailResponse {
   data: OrderResponse;
+  /** Only when an online order is placed: the guest's key to it. */
+  accessToken?: string;
 }
 
 export interface OrderStatsResponse {

@@ -1,6 +1,24 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
+import {
+  clearGuestDetails,
+  readGuestDetails,
+  saveGuestDetails,
+} from "@/lib/guest-details";
+import {
+  ReviewSheet,
+  type ReviewSection,
+} from "@/components/checkout/review-sheet";
+import { MapsLinkInput } from "@/components/ui/maps-link-input";
+import { PlaceCard } from "@/components/ui/place-card";
+import { reverseGeocode } from "@/lib/geocode";
+import {
+  isValidAddress,
+  isValidName,
+  isValidPhone,
+  normalizeKhPhone,
+} from "@/lib/phone";
 import { saveGuestOrder } from "@/lib/guest-orders";
 import { LOW_STOCK_AT } from "@/components/stock-hint";
 import { QuantityInput } from "@/components/ui/quantity-input";
@@ -89,6 +107,20 @@ function cleanVariantLabel(label: string): string {
     .join(" · ");
 }
 
+/** Red outline for a field that needs fixing. */
+const errorRing =
+  "border-red-400 focus:border-red-500 focus:ring-red-500/15 dark:border-red-500/70";
+
+/** The reason a checkout field is invalid, shown right under it. */
+function FieldError({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+      {message}
+    </p>
+  );
+}
+
 /** A checkout failure whose message is safe to show the shopper. */
 class OrderError extends Error {}
 
@@ -110,7 +142,7 @@ export function CheckoutForm({
   // Read the language from the client context so switching is instant.
   const { lang } = useLang(initialLang);
   const { items, hydrated, subtotal, clear, updateQty, removeItem } = useCart();
-  const { user, authFetch } = useAuth();
+  const { user, loading: authLoading, authFetch } = useAuth();
 
   const regions = delivery.regions ?? [];
   const methods = delivery.methods ?? [];
@@ -135,6 +167,16 @@ export function CheckoutForm({
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [showMap, setShowMap] = useState(false);
+  // Bumped when a pasted Google Maps link moves the pin, to recentre the map.
+  const [mapKey, setMapKey] = useState(0);
+  // Field errors show once a field was left, or after a submit attempt.
+  const [touched, setTouched] = useState({
+    name: false,
+    phone: false,
+    address: false,
+  });
+  // "Review your order" sheet, opened by Place order.
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [note, setNote] = useState("");
   // Manual bank QR: the uploaded receipt + its transaction id.
   const [proofUrl, setProofUrl] = useState("");
@@ -342,6 +384,34 @@ export function CheckoutForm({
     setPhone((p) => p || user.phoneNumber || "");
     void loadAddresses();
   }, [user, loadAddresses]);
+
+  // Guest: fill in the details saved on this device by an earlier order.
+  const [rememberDetails, setRememberDetails] = useState(true);
+  const [usedSavedDetails, setUsedSavedDetails] = useState(false);
+  useEffect(() => {
+    if (authLoading || user) return;
+    const saved = readGuestDetails();
+    if (!saved) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName((n) => n || saved.name);
+    setPhone((p) => p || saved.phone);
+    setAddress((a) => a || saved.address);
+    if (saved.lat != null && saved.lng != null) {
+      setLat((v) => v ?? saved.lat);
+      setLng((v) => v ?? saved.lng);
+    }
+    setUsedSavedDetails(true);
+  }, [authLoading, user]);
+
+  function forgetSavedDetails() {
+    clearGuestDetails();
+    setName("");
+    setPhone("");
+    setAddress("");
+    setLat(null);
+    setLng(null);
+    setUsedSavedDetails(false);
+  }
 
   // Poll ABA for payment confirmation while the modal is open. We STOP once a
   // KHQR has expired (so an abandoned popup can't inquire ABA forever) and we
@@ -769,11 +839,39 @@ export function CheckoutForm({
     setLng(a.longitude ? Number(a.longitude) : null);
   }
 
+  // Per-field problems (shown under each field) — same rules as the API.
+  const fieldErrors = {
+    name: !name.trim()
+      ? tr(lang, "nameRequired")
+      : !isValidName(name)
+        ? tr(lang, "nameInvalid")
+        : "",
+    phone: !phone.trim()
+      ? tr(lang, "phoneRequired")
+      : !isValidPhone(phone)
+        ? tr(lang, "invalidPhone")
+        : "",
+    address: !needsAddress
+      ? ""
+      : !address.trim()
+        ? tr(lang, "addressRequired")
+        : !isValidAddress(address)
+          ? tr(lang, "addressShort")
+          : "",
+  };
+  const showFieldError = (f: keyof typeof fieldErrors) =>
+    touched[f] ? fieldErrors[f] : "";
+
   function validateCheckout(): string | null {
     if (hasStockIssue) return tr(lang, "stockChangedBody");
-    if (!name.trim()) return tr(lang, "nameRequired");
-    if (!phone.trim()) return tr(lang, "phoneRequired");
-    if (needsAddress && !address.trim()) return tr(lang, "addressRequired");
+    // Saved-address users pick a validated address instead of typing one.
+    if (!user || !needsAddress) {
+      const firstBad = fieldErrors.name || fieldErrors.phone;
+      if (firstBad) return firstBad;
+    }
+    if (!user && fieldErrors.address) return fieldErrors.address;
+    if (user && needsAddress && !address.trim())
+      return tr(lang, "addressRequired");
     if (isPickup && !branchId) return tr(lang, "branchRequired");
     if (payMethods.length === 0) return tr(lang, "noPayMethod");
     if (isManual) {
@@ -782,12 +880,30 @@ export function CheckoutForm({
     return null;
   }
 
-  // Payment is chosen on the page, so the button places the order directly.
+  // Place order → check everything, then show the review sheet.
   function handlePay() {
     setError("");
+    setTouched({ name: true, phone: true, address: true });
     const err = validateCheckout();
-    if (err) return setError(err);
-    void placeOrder();
+    if (err) {
+      setError(err);
+      if (Object.values(fieldErrors).some(Boolean)) scrollToSection("info");
+      return;
+    }
+    setReviewOpen(true);
+  }
+
+  function scrollToSection(section: ReviewSection | "info") {
+    const target =
+      section === "items"
+        ? null
+        : document.getElementById(
+            section === "contact" || section === "info"
+              ? "co-info"
+              : `co-${section}`,
+          );
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Create the order and kick off the chosen payment. Called from the sheet.
@@ -804,7 +920,7 @@ export function CheckoutForm({
         deliveryMethodName: method?.nameEn ?? method?.nameKm ?? methodId,
         branchId: isPickup ? branchId : undefined,
         customerName: name.trim(),
-        customerPhone: phone.trim(),
+        customerPhone: normalizeKhPhone(phone) ?? phone.trim(),
         deliveryAddress: needsAddress ? address.trim() : undefined,
         deliveryLat: needsAddress && lat != null ? lat : undefined,
         deliveryLng: needsAddress && lng != null ? lng : undefined,
@@ -852,14 +968,30 @@ export function CheckoutForm({
         const msg = Array.isArray(e.message) ? e.message[0] : e.message;
         throw new OrderError(msg || tr(lang, "orderFailed"));
       }
-      const json: { data?: { orderNumber?: string; id?: string } } =
-        await res.json();
+      const json: {
+        data?: { orderNumber?: string; id?: string };
+        accessToken?: string;
+      } = await res.json();
       const orderId = json.data?.id ?? "";
       const orderNumber = json.data?.orderNumber ?? orderId;
       // No account: remember it on this device so the shopper can follow it
       // from the account page. (An unpaid KHQR checkout only shows once paid.)
-      if (!user && json.data?.orderNumber) {
-        saveGuestOrder({ orderNumber, phone: phone.trim(), id: orderId });
+      if (!user && json.data?.orderNumber && json.accessToken) {
+        saveGuestOrder({ orderNumber, token: json.accessToken, id: orderId });
+      }
+      // Guest: remember (or forget) the details for the next order.
+      if (!user) {
+        if (rememberDetails) {
+          saveGuestDetails({
+            name: name.trim(),
+            phone: normalizeKhPhone(phone) ?? phone.trim(),
+            address: needsAddress ? address.trim() : "",
+            lat: needsAddress ? lat : null,
+            lng: needsAddress ? lng : null,
+          });
+        } else {
+          clearGuestDetails();
+        }
       }
 
       // Snapshot the order so the success screen has data even after the cart
@@ -898,6 +1030,8 @@ export function CheckoutForm({
           name: pick(lang, i.nameEn, i.nameKm),
           variant: cleanVariantLabel(i.variantLabel ?? ""),
           colorHex: i.colorHex ?? null,
+          size: i.size,
+          colorName: i.colorName,
           qty: i.quantity,
           unitPrice: i.unitPrice,
           lineTotal: i.unitPrice * i.quantity,
@@ -1286,6 +1420,7 @@ export function CheckoutForm({
 
             {/* 1 — Payment (first), on every screen size. */}
             <Section
+              id="co-payment"
               step={1}
               title={tr(lang, "payment")}
               description={tr(lang, "coPayHint")}
@@ -1296,6 +1431,7 @@ export function CheckoutForm({
 
             {/* 2 — Delivery: region (where) + method (how) */}
             <Section
+              id="co-delivery"
               step={2}
               title={tr(lang, "coDelivery")}
               description={tr(lang, "coDeliveryHint")}
@@ -1502,6 +1638,7 @@ export function CheckoutForm({
 
             {/* 3 — Customer info / address */}
             <Section
+              id="co-info"
               step={3}
               title={tr(lang, "yourInfo")}
               description={tr(lang, "coInfoHint")}
@@ -1583,17 +1720,42 @@ export function CheckoutForm({
                       </label>
                       <input
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className={inputClass}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          setError("");
+                        }}
+                        onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                        autoComplete="name"
+                        aria-invalid={!!showFieldError("name")}
+                        className={cn(
+                          inputClass,
+                          showFieldError("name") && errorRing,
+                        )}
                       />
+                      <FieldError message={showFieldError("name")} />
                     </div>
                     <div>
                       <label className={labelClass}>{tr(lang, "phone")}</label>
                       <input
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className={inputClass}
+                        onChange={(e) => {
+                          setPhone(e.target.value);
+                          setError("");
+                        }}
+                        onBlur={() =>
+                          setTouched((t) => ({ ...t, phone: true }))
+                        }
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="012 345 678"
+                        aria-invalid={!!showFieldError("phone")}
+                        className={cn(
+                          inputClass,
+                          showFieldError("phone") && errorRing,
+                        )}
                       />
+                      <FieldError message={showFieldError("phone")} />
                     </div>
                   </div>
 
@@ -1604,11 +1766,24 @@ export function CheckoutForm({
                       </label>
                       <textarea
                         value={address}
-                        onChange={(e) => setAddress(e.target.value)}
+                        onChange={(e) => {
+                          setAddress(e.target.value);
+                          setError("");
+                        }}
+                        onBlur={() =>
+                          setTouched((t) => ({ ...t, address: true }))
+                        }
                         rows={2}
+                        autoComplete="street-address"
                         placeholder={tr(lang, "addressPlaceholder")}
-                        className={cn(inputClass, "h-auto py-2.5")}
+                        aria-invalid={!!showFieldError("address")}
+                        className={cn(
+                          inputClass,
+                          "h-auto py-2.5",
+                          showFieldError("address") && errorRing,
+                        )}
                       />
+                      <FieldError message={showFieldError("address")} />
                       <button
                         type="button"
                         onClick={() => setShowMap((v) => !v)}
@@ -1620,8 +1795,9 @@ export function CheckoutForm({
                           : tr(lang, "pinOnMap")}
                       </button>
                       {showMap && (
-                        <div className="mt-2">
+                        <div className="mt-2 space-y-2.5">
                           <MapPicker
+                            key={mapKey}
                             latitude={lat}
                             longitude={lng}
                             onChange={(la, ln, addr) => {
@@ -1631,6 +1807,40 @@ export function CheckoutForm({
                             }}
                             currentLocationText={tr(lang, "useMyLocation")}
                             searchPlaceholder={tr(lang, "searchPlace")}
+                            approxText={tr(lang, "mapApprox")}
+                            title={tr(lang, "mapTitle")}
+                            addressText={address}
+                            expandHint={tr(lang, "openFullMap")}
+                            confirmText={tr(lang, "confirmLocation")}
+                          />
+                          <div>
+                            <p className="mb-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                              {tr(lang, "mapsPasteLabel")}
+                            </p>
+                            <MapsLinkInput
+                              lang={lang}
+                              onResolved={(la, ln) => {
+                                setLat(la);
+                                setLng(ln);
+                                setMapKey((k) => k + 1);
+                                // Fill the address only if none was typed yet.
+                                if (!address.trim()) {
+                                  void reverseGeocode(la, ln).then((r) => {
+                                    if (r?.address) setAddress(r.address);
+                                  });
+                                }
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {lat != null && lng != null && (
+                        <div className="mt-2.5">
+                          <PlaceCard
+                            lang={lang}
+                            lat={lat}
+                            lng={lng}
+                            address={address}
                           />
                         </div>
                       )}
@@ -1648,6 +1858,30 @@ export function CheckoutForm({
                   className={inputClass}
                 />
               </div>
+
+              {/* Guest: keep these details on this device for next time */}
+              {!user && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={rememberDetails}
+                      onChange={(e) => setRememberDetails(e.target.checked)}
+                      className="size-4 shrink-0 accent-(--brand)"
+                    />
+                    {tr(lang, "rememberDetails")}
+                  </label>
+                  {usedSavedDetails && (
+                    <button
+                      type="button"
+                      onClick={forgetSavedDetails}
+                      className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    >
+                      {tr(lang, "clearSavedDetails")}
+                    </button>
+                  )}
+                </div>
+              )}
             </Section>
           </div>
 
@@ -1879,6 +2113,54 @@ export function CheckoutForm({
             </div>,
             document.body,
           )}
+
+        <ReviewSheet
+          lang={lang}
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          onEdit={(section) => {
+            setReviewOpen(false);
+            // Let the sheet close before scrolling the page.
+            window.setTimeout(() => scrollToSection(section), 250);
+          }}
+          onConfirm={() => {
+            setReviewOpen(false);
+            void placeOrder();
+          }}
+          submitting={submitting}
+          name={name.trim()}
+          phone={phone.trim()}
+          deliveryName={
+            pick(lang, method?.nameEn ?? "", method?.nameKm ?? "") || methodId
+          }
+          regionName={(() => {
+            const r = regions.find((x) => x.id === region);
+            return r ? pick(lang, r.nameEn, r.nameKm) : "";
+          })()}
+          address={needsAddress ? address.trim() : undefined}
+          pickupBranch={
+            isPickup && selectedBranch
+              ? pick(
+                  lang,
+                  selectedBranch.branchNameEn,
+                  selectedBranch.branchNameKm,
+                )
+              : undefined
+          }
+          lat={needsAddress ? lat : null}
+          lng={needsAddress ? lng : null}
+          note={note.trim() || undefined}
+          paymentName={selectedPay?.title ?? ""}
+          items={items.map((i) => ({
+            image: i.image,
+            name: pick(lang, i.nameEn, i.nameKm),
+            qty: i.quantity,
+          }))}
+          subtotal={subtotal}
+          fee={fee}
+          discount={discount}
+          total={grandTotal}
+        />
 
         {addressModal && (
           <AddressForm

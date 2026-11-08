@@ -1,3 +1,4 @@
+import { MapsLinkController } from './maps-link';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { InventoryBranchModule } from '../inventory-branch/inventory-branch.module';
@@ -27,6 +28,7 @@ import { OrdersService } from './orders.service';
     VouchersModule,
   ],
   controllers: [
+    MapsLinkController,
     OrdersController,
     OrdersPublicController,
     OrdersCustomerController,

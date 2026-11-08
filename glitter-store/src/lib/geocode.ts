@@ -1,11 +1,14 @@
 /**
- * Place search for the map picker.
+ * Place search for the map picker, best source first:
  *
- * Primary provider: Mapbox Geocoding v6 (good business/POI coverage, free tier,
- * needs only a public token in `NEXT_PUBLIC_MAPBOX_TOKEN`).
- * Fallback: Photon / OpenStreetMap (no key) — used when no Mapbox token is set,
- * so search keeps working, just with weaker business coverage.
+ *  1. Our own branches — "glitter" always finds the shop.
+ *  2. Google Places (same key as the map). Needs "Places API (New)" and
+ *     "Geocoding API" allowed on the key; until then Google answers
+ *     PERMISSION/REQUEST_DENIED once and we stop asking for this visit.
+ *  3. Mapbox Geocoding v6 when `NEXT_PUBLIC_MAPBOX_TOKEN` is set, otherwise
+ *     Photon / OpenStreetMap (no key, weaker business coverage).
  */
+import { API_URL } from '@/lib/api';
 
 export interface GeocodeResult {
     lat: number;
@@ -18,6 +21,11 @@ export interface GeocodeResult {
     address: string;
     /** Best-effort city/province to fill into a form */
     city?: string;
+    /**
+     * Google suggestions carry no coordinates until picked — this looks them
+     * up (one Place Details call) when the shopper chooses the result.
+     */
+    resolve?: () => Promise<GeocodeResult | null>;
 }
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
@@ -40,9 +48,165 @@ export async function searchPlaces(
 ): Promise<GeocodeResult[]> {
     const q = query.trim();
     if (q.length < 3) return [];
-    return MAPBOX_TOKEN
-        ? searchMapbox(q, MAPBOX_TOKEN, signal)
-        : searchPhoton(q, signal);
+    const [branches, google] = await Promise.all([
+        searchBranches(q),
+        searchGoogle(q),
+    ]);
+    const rest =
+        google ??
+        (await (MAPBOX_TOKEN
+            ? searchMapbox(q, MAPBOX_TOKEN, signal)
+            : searchPhoton(q, signal)));
+    return [...branches, ...rest];
+}
+
+// ---------------------------------------------------------------------------
+// Our branches
+// ---------------------------------------------------------------------------
+
+interface BranchPlace {
+    branchNameEn: string;
+    branchNameKm: string;
+    streetAddress: string;
+    city: string;
+    latitude?: number | null;
+    longitude?: number | null;
+}
+
+let branchCache: Promise<BranchPlace[]> | null = null;
+
+function loadBranches(): Promise<BranchPlace[]> {
+    branchCache ??= fetch(`${API_URL}/api/branches/status/active`)
+        .then((r) => (r.ok ? r.json() : { data: [] }))
+        .then((d: { data?: BranchPlace[] }) => d.data ?? [])
+        .catch(() => []);
+    return branchCache;
+}
+
+/** Branches whose name contains every word typed ("glitter toul"). */
+async function searchBranches(q: string): Promise<GeocodeResult[]> {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const branches = await loadBranches();
+    return branches
+        .filter(
+            (b) =>
+                b.latitude != null &&
+                b.longitude != null &&
+                words.every((w) =>
+                    `${b.branchNameEn} ${b.branchNameKm}`
+                        .toLowerCase()
+                        .includes(w),
+                ),
+        )
+        .map((b) => ({
+            lat: Number(b.latitude),
+            lng: Number(b.longitude),
+            primary: b.branchNameEn,
+            secondary: joinParts(b.streetAddress, b.city),
+            address: joinParts(b.branchNameEn, b.streetAddress, b.city),
+            city: b.city,
+        }));
+}
+
+// ---------------------------------------------------------------------------
+// Google Places (New) + Geocoder — through the Maps JS API already loaded
+// ---------------------------------------------------------------------------
+
+/**
+ * Google search/addresses are used only when switched on with
+ * NEXT_PUBLIC_GOOGLE_PLACES=true (after enabling "Places API (New)" and
+ * "Geocoding API" for the key) — otherwise every visit would hit a denied API.
+ * Also off for the rest of the visit if Google still refuses.
+ */
+const GOOGLE_PLACES = process.env.NEXT_PUBLIC_GOOGLE_PLACES === 'true';
+const googleOff = { places: !GOOGLE_PLACES, geocoder: !GOOGLE_PLACES };
+
+function googleReady(): boolean {
+    return (
+        typeof window !== 'undefined' &&
+        typeof window.google?.maps?.importLibrary === 'function'
+    );
+}
+
+async function searchGoogle(q: string): Promise<GeocodeResult[] | null> {
+    if (googleOff.places || !googleReady()) return null;
+    try {
+        const { AutocompleteSuggestion } = (await google.maps.importLibrary(
+            'places',
+        )) as google.maps.PlacesLibrary;
+        const { suggestions } =
+            await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+                input: q,
+                locationBias: {
+                    center: { lat: PROXIMITY_LAT, lng: PROXIMITY_LNG },
+                    radius: 50000,
+                },
+                region: 'kh',
+            });
+        return suggestions.flatMap((s) => {
+            const p = s.placePrediction;
+            if (!p) return [];
+            const primary = p.mainText?.text ?? p.text.text;
+            const secondary = p.secondaryText?.text ?? '';
+            return [
+                {
+                    lat: NaN,
+                    lng: NaN,
+                    primary,
+                    secondary,
+                    address: p.text.text,
+                    resolve: async () => {
+                        const place = p.toPlace();
+                        await place.fetchFields({
+                            fields: ['location', 'formattedAddress'],
+                        });
+                        if (!place.location) return null;
+                        return {
+                            lat: place.location.lat(),
+                            lng: place.location.lng(),
+                            primary,
+                            secondary,
+                            address: place.formattedAddress ?? p.text.text,
+                        };
+                    },
+                },
+            ];
+        });
+    } catch {
+        googleOff.places = true;
+        return null;
+    }
+}
+
+async function reverseGoogle(
+    lat: number,
+    lng: number,
+): Promise<GeocodeResult | null | undefined> {
+    if (googleOff.geocoder || !googleReady()) return undefined;
+    try {
+        const { Geocoder } = (await google.maps.importLibrary(
+            'geocoding',
+        )) as google.maps.GeocodingLibrary;
+        const { results } = await new Geocoder().geocode({
+            location: { lat, lng },
+        });
+        const best = results[0];
+        if (!best) return null;
+        const city = best.address_components.find((c) =>
+            c.types.includes('administrative_area_level_1'),
+        )?.long_name;
+        return {
+            lat,
+            lng,
+            primary: best.formatted_address.split(',')[0] ?? '',
+            secondary: city ?? '',
+            address: best.formatted_address,
+            city,
+        };
+    } catch {
+        googleOff.geocoder = true;
+        return undefined;
+    }
 }
 
 /** True when a Mapbox token is configured (used to surface setup hints). */
@@ -58,6 +222,8 @@ export async function reverseGeocode(
     signal?: AbortSignal,
 ): Promise<GeocodeResult | null> {
     try {
+        const google = await reverseGoogle(lat, lng);
+        if (google !== undefined) return google;
         if (MAPBOX_TOKEN) {
             const params = new URLSearchParams({
                 longitude: String(lng),
@@ -213,6 +379,8 @@ async function searchPhoton(
         lang: 'en',
         lat: String(PROXIMITY_LAT),
         lon: String(PROXIMITY_LNG),
+        // Cambodia only — no "Glitter, Rome" for a shop in Phnom Penh.
+        bbox: '102.3,10.4,107.7,14.7',
     });
 
     const res = await fetch(`https://photon.komoot.io/api/?${params}`, {

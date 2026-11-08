@@ -3,7 +3,16 @@
 import { SafeImg } from '@/components/ui/safe-img';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { MapPin, Package, Receipt, Store, UserRound } from 'lucide-react';
+import {
+    MapPin,
+    Package,
+    Pencil,
+    Receipt,
+    Store,
+    UserRound,
+} from 'lucide-react';
+import { EditOrderDetailsSheet } from '@/components/account/edit-order-details-sheet';
+import { PlaceCard } from '@/components/ui/place-card';
 import { OrderProgress } from '@/components/account/order-progress';
 import { BackLink } from '@/components/ui/back-link';
 import { MobileAppBar } from '@/components/ui/mobile-app-bar';
@@ -21,7 +30,11 @@ import {
 import type { OrderInfo } from '@/components/checkout/receipt-card';
 import type { OrderDetail } from '@/lib/types';
 import { onLiveChange } from '@/lib/realtime';
-import { readGuestOrders, trackOrders } from '@/lib/guest-orders';
+import {
+    readGuestOrders,
+    trackOrders,
+    upgradeGuestOrders,
+} from '@/lib/guest-orders';
 import { ImageLightbox } from '@/components/image-lightbox';
 
 /** A clean, consistent payment label. ABA/KHQR always reads "ABA KHQR"
@@ -43,6 +56,9 @@ function cleanPaymentName(
 
 /** Build the printable-receipt snapshot from a fetched order. */
 /** Picked up at a branch (no delivery address) rather than delivered. */
+/** Contact / delivery details can still be fixed before packing starts. */
+const EDITABLE = ['pending', 'paid'];
+
 function isPickupOrder(order: OrderDetail): boolean {
     return !order.deliveryAddress && !!order.branchName;
 }
@@ -67,6 +83,8 @@ function toOrderInfo(order: OrderDetail): OrderInfo {
         ),
         deliveryName: order.deliveryMethodName ?? '',
         payNow: order.paymentStatus !== 'paid' && online,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
         paid: order.paymentStatus === 'paid',
         // Bank QR with an uploaded receipt: staff still have to check it.
         reviewing:
@@ -79,6 +97,8 @@ function toOrderInfo(order: OrderDetail): OrderInfo {
                 name: it.productName,
                 variant: [it.size, colorName].filter(Boolean).join(' · '),
                 colorHex: it.color?.startsWith('#') ? it.color : null,
+                size: it.size,
+                colorName,
                 qty: it.quantity,
                 unitPrice: it.unitPrice,
                 lineTotal: it.lineTotal,
@@ -112,6 +132,7 @@ export function OrderDetailView({
     const [receiptOpen, setReceiptOpen] = useState(false);
 
     // No account: only orders saved on this device (found by number + phone).
+    const [editOpen, setEditOpen] = useState(false);
     const guestRef = useMemo(
         () => (user ? null : readGuestOrders().find((r) => r.id === id)),
         [user, id],
@@ -125,9 +146,18 @@ export function OrderDetailView({
         let active = true;
         function fetchOrder(): Promise<{ data?: OrderDetail }> {
             if (guestRef) {
-                return trackOrders([guestRef]).then((list) => ({
-                    data: list.find((o) => o.id === id),
-                }));
+                // An order saved before keys existed gets its key first.
+                return upgradeGuestOrders()
+                    .then((refs) =>
+                        trackOrders(
+                            refs.filter(
+                                (r) => r.orderNumber === guestRef.orderNumber,
+                            ),
+                        ),
+                    )
+                    .then((list) => ({
+                        data: list.find((o) => o.id === id),
+                    }));
             }
             return authFetch(`/api/account/orders/${id}`).then((r) => {
                 if (!r.ok) throw new Error('not found');
@@ -343,8 +373,22 @@ export function OrderDetailView({
                 </div>
             </Section>
 
-            {/* Delivery */}
-            <Section title={tr(lang, 'deliveryInfo')}>
+            {/* Delivery — editable until the shop starts packing */}
+            <Section
+                title={tr(lang, 'deliveryInfo')}
+                action={
+                    EDITABLE.includes(order.status) ? (
+                        <button
+                            type="button"
+                            onClick={() => setEditOpen(true)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-(--brand) transition-colors hover:bg-(--brand)/10"
+                        >
+                            <Pencil className="size-3.5" />
+                            {tr(lang, 'editDetails')}
+                        </button>
+                    ) : null
+                }
+            >
                 <div className="space-y-2 px-5 py-4 text-sm">
                     {order.customerName && (
                         <Row
@@ -377,6 +421,23 @@ export function OrderDetailView({
                             value={order.branchName}
                         />
                     )}
+                    {order.deliveryLat != null && order.deliveryLng != null && (
+                        <div className="pt-1.5">
+                            <PlaceCard
+                                lang={lang}
+                                lat={order.deliveryLat}
+                                lng={order.deliveryLng}
+                            />
+                        </div>
+                    )}
+                    {!EDITABLE.includes(order.status) &&
+                        order.status !== 'cancelled' &&
+                        order.status !== 'refunded' &&
+                        order.status !== 'completed' && (
+                            <p className="pt-1 text-xs text-zinc-400">
+                                {tr(lang, 'editDetailsLocked')}
+                            </p>
+                        )}
                 </div>
             </Section>
 
@@ -509,6 +570,23 @@ export function OrderDetailView({
                 {tr(lang, 'downloadReceipt')}
             </button>
 
+            {editOpen && (
+                <EditOrderDetailsSheet
+                    lang={lang}
+                    order={order}
+                    open
+                    onClose={() => setEditOpen(false)}
+                    authFetch={user ? authFetch : null}
+                    // Read fresh: an older order may have just got its key.
+                    guestToken={
+                        readGuestOrders().find((r) => r.id === id)?.token
+                    }
+                    onSaved={(updated) => {
+                        setOrder(updated);
+                        setEditOpen(false);
+                    }}
+                />
+            )}
             <ReceiptModal
                 lang={lang}
                 orderInfo={orderInfo}
@@ -524,16 +602,21 @@ export function OrderDetailView({
 
 function Section({
     title,
+    action,
     children,
 }: {
     title: string;
+    action?: React.ReactNode;
     children: React.ReactNode;
 }) {
     return (
         <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-100 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <p className="border-b border-zinc-100 px-5 py-3 text-sm font-bold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
-                {title}
-            </p>
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+                <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    {title}
+                </p>
+                {action}
+            </div>
             {children}
         </div>
     );

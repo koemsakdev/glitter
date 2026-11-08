@@ -20,7 +20,8 @@ import { Public } from '../auth/decorators/public.decorator';
 import { createDiskStorage } from '../common/helpers/multer.helper';
 import { ImageOptimizationService } from '../common/services/image-optimization.service';
 import { CreateOnlineOrderDto } from './dto/create-online-order.dto';
-import { TrackOrdersDto } from './dto/track-orders.dto';
+import { ClaimGuestOrderDto, TrackOrdersDto } from './dto/track-orders.dto';
+import { GuestUpdateOrderDetailsDto } from './dto/update-order-details.dto';
 import { OrdersService } from './orders.service';
 import {
   OrderDetailResponse,
@@ -101,10 +102,40 @@ export class OrdersPublicController {
   @Post('track')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Track guest orders by order number + checkout phone',
+    summary: 'Guest orders on this device (order number + secret key)',
   })
   async track(@Body() dto: TrackOrdersDto): Promise<{ data: OrderResponse[] }> {
     return { data: await this.service.trackGuestOrders(dto.orders) };
+  }
+
+  @Public()
+  @Post('track/claim')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Give a key to a guest order saved before keys existed',
+  })
+  async trackClaim(
+    @Body() dto: ClaimGuestOrderDto,
+  ): Promise<{ data: { token: string } | null }> {
+    return {
+      data: await this.service.claimLegacyGuestOrder(
+        dto.orderNumber,
+        dto.phone,
+      ),
+    };
+  }
+
+  @Public()
+  @Post('track/update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Guest: fix contact / delivery details (before packing)',
+  })
+  async trackUpdate(
+    @Body() dto: GuestUpdateOrderDetailsDto,
+  ): Promise<OrderDetailResponse> {
+    const { orderNumber, token, ...changes } = dto;
+    return this.service.updateCustomerDetails({ orderNumber, token }, changes);
   }
 
   @Public()

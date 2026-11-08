@@ -1,15 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import {
     ChevronRight,
     Clock,
-    Loader2,
     MapPin,
     Package,
     Phone,
-    Search,
     Send,
     ShoppingBag,
     UserRound,
@@ -17,11 +14,7 @@ import {
 import { fileUrl, formatPrice } from '@/lib/api';
 import { OrderProgress } from '@/components/account/order-progress';
 import { SafeImg } from '@/components/ui/safe-img';
-import {
-    saveGuestOrder,
-    trackOrders,
-    useGuestOrders,
-} from '@/lib/guest-orders';
+import { useGuestOrders } from '@/lib/guest-orders';
 import { pick, tr, type Lang } from '@/lib/locale';
 import {
     ORDER_STATUS_STYLE,
@@ -33,8 +26,6 @@ import type { Branch } from '@/lib/types';
 
 const CARD =
     'rounded-3xl border border-zinc-200/70 bg-white p-5 shadow-sm shadow-zinc-900/5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900';
-const INPUT =
-    'h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50/60 px-3.5 text-sm outline-none transition-all placeholder:text-zinc-400 focus:border-(--brand) focus:bg-white focus:ring-4 focus:ring-(--brand)/10 dark:border-zinc-700 dark:bg-zinc-800/40 dark:focus:bg-zinc-900';
 
 /**
  * The account page for shoppers without an account: their orders placed on
@@ -52,7 +43,7 @@ export function GuestAccountView({
     phone?: string;
     branches: Branch[];
 }) {
-    const { orders, refresh } = useGuestOrders();
+    const { orders } = useGuestOrders();
 
     return (
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-0 md:pt-8">
@@ -63,7 +54,6 @@ export function GuestAccountView({
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
                 <div className="min-w-0 space-y-5">
                     <DeviceOrders lang={lang} orders={orders} />
-                    <TrackOrder lang={lang} onFound={refresh} />
                 </div>
                 <div className="min-w-0 space-y-5">
                     <MemberCard lang={lang} />
@@ -255,94 +245,6 @@ function DeviceOrders({
                     </ul>
                 )}
             </div>
-        </section>
-    );
-}
-
-function TrackOrder({
-    lang,
-    onFound,
-}: {
-    lang: Lang;
-    onFound: () => Promise<void>;
-}) {
-    const [orderNumber, setOrderNumber] = useState('');
-    const [phone, setPhone] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-
-    async function submit(e: React.FormEvent) {
-        e.preventDefault();
-        setError('');
-        let number = orderNumber.trim().toUpperCase();
-        // Accept "41" or "000041" as well as "ORD-000041".
-        if (/^\d+$/.test(number)) number = `ORD-${number.padStart(6, '0')}`;
-        if (!number || !phone.trim())
-            return setError(tr(lang, 'trackNotFound'));
-        setBusy(true);
-        try {
-            const [found] = await trackOrders([
-                { orderNumber: number, phone: phone.trim() },
-            ]);
-            if (!found) return setError(tr(lang, 'trackNotFound'));
-            saveGuestOrder({
-                orderNumber: found.orderNumber,
-                phone: phone.trim(),
-                id: found.id,
-            });
-            setOrderNumber('');
-            setPhone('');
-            await onFound();
-        } catch {
-            setError(tr(lang, 'trackNotFound'));
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    return (
-        <section className={CARD}>
-            <CardTitle
-                icon={<Search className="size-5" />}
-                title={tr(lang, 'trackTitle')}
-                hint={tr(lang, 'trackHint')}
-            />
-            <form onSubmit={submit} className="mt-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                        value={orderNumber}
-                        onChange={(e) => setOrderNumber(e.target.value)}
-                        placeholder={tr(lang, 'trackOrderNo')}
-                        aria-label={tr(lang, 'trackOrderNo')}
-                        className={INPUT}
-                    />
-                    <input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder={tr(lang, 'trackPhone')}
-                        aria-label={tr(lang, 'trackPhone')}
-                        inputMode="tel"
-                        className={INPUT}
-                    />
-                </div>
-                {error && (
-                    <p className="mt-3 text-sm font-medium text-red-600 dark:text-red-400">
-                        {error}
-                    </p>
-                )}
-                <button
-                    type="submit"
-                    disabled={busy}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-(--brand) py-3 text-sm font-semibold text-white transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,var(--brand),black_12%)] hover:shadow-md active:scale-[0.98] disabled:opacity-60"
-                >
-                    {busy ? (
-                        <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                        <Search className="size-4" />
-                    )}
-                    {tr(lang, 'trackBtn')}
-                </button>
-            </form>
         </section>
     );
 }

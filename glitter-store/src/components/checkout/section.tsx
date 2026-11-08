@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 /** A numbered, card-wrapped step in the checkout flow. */
 export function Section({
+  id,
   step,
   icon,
   title,
@@ -11,6 +12,8 @@ export function Section({
   action,
   children,
 }: {
+  /** Anchor so the review sheet's "Edit" can scroll back here. */
+  id?: string;
   /** Step number; omit for an unnumbered card (then `icon` is shown). */
   step?: number;
   icon?: ReactNode;
@@ -24,7 +27,10 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-zinc-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 dark:border-zinc-800 dark:bg-zinc-900">
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-3xl border border-zinc-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+    >
       <div className="mb-5 flex items-start gap-3">
         <span
           className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${

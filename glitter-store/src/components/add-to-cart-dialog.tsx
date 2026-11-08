@@ -169,6 +169,8 @@ export function AddToCartDialog({
                 nameKm: product.nameKm,
                 image: primary?.imageUrl ?? '',
                 variantLabel: variantLabel(lang, selected),
+                size: selected.size,
+                colorName: colorLabel(lang, colorName(selected)) || null,
                 colorHex: selected.colorHex,
                 unitPrice: price,
             },

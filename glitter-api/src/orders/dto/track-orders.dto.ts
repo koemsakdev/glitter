@@ -8,15 +8,15 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-/** One guest order: its number plus the phone used at checkout. */
+/** One guest order: its number plus the secret key it was placed with. */
 export class TrackOrderLookupDto {
   @IsString()
   @MaxLength(32)
   orderNumber!: string;
 
   @IsString()
-  @MaxLength(32)
-  phone!: string;
+  @MaxLength(64)
+  token!: string;
 }
 
 export class TrackOrdersDto {
@@ -26,4 +26,15 @@ export class TrackOrdersDto {
   @ValidateNested({ each: true })
   @Type(() => TrackOrderLookupDto)
   orders!: TrackOrderLookupDto[];
+}
+
+/** A device's pre-key guest order: its number + the checkout phone it kept. */
+export class ClaimGuestOrderDto {
+  @IsString()
+  @MaxLength(32)
+  orderNumber!: string;
+
+  @IsString()
+  @MaxLength(32)
+  phone!: string;
 }

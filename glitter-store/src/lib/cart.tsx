@@ -19,6 +19,9 @@ export interface CartItem {
     image: string; // raw served path
     variantLabel: string;
     colorHex: string | null;
+    /** Separate parts of the variant, for the receipt (older carts lack them). */
+    size?: string | null;
+    colorName?: string | null;
     unitPrice: number;
     quantity: number;
 }

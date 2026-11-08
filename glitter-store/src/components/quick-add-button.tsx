@@ -66,6 +66,7 @@ export function QuickAddButton({
                 nameEn: product.nameEn,
                 nameKm: product.nameKm,
                 image: primary?.imageUrl ?? '',
+                size: firstInStock.size,
                 variantLabel:
                     [firstInStock.size, firstInStock.color]
                         .filter(Boolean)

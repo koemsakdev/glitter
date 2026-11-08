@@ -5,11 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CreateOnlineOrderDto } from './dto/create-online-order.dto';
+import { UpdateOrderDetailsDto } from './dto/update-order-details.dto';
 import { OrdersService } from './orders.service';
 import {
   OrderDetailResponse,
@@ -44,6 +46,21 @@ export class OrdersCustomerController {
     @Param('id') id: string,
   ): Promise<OrderDetailResponse> {
     return this.service.findOneForCustomer(id, userId);
+  }
+
+  @Patch(':id/details')
+  @ApiOperation({
+    summary: 'Fix my contact / delivery details (before packing)',
+  })
+  async updateDetails(
+    @CurrentUser('id') userId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderDetailsDto,
+  ): Promise<OrderDetailResponse> {
+    return this.service.updateCustomerDetails(
+      { customerId: userId, orderId: id },
+      dto,
+    );
   }
 
   @Post()

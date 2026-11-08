@@ -224,6 +224,8 @@ export function AddressForm({
                         addressText={street}
                         expandHint={tr(lang, 'openFullMap')}
                         confirmText={tr(lang, 'confirmLocation')}
+                        approxText={tr(lang, 'mapApprox')}
+                        title={tr(lang, 'mapTitle')}
                         onChange={(la, ln, addr) => {
                             setLat(la);
                             setLng(ln);

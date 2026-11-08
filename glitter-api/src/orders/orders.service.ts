@@ -1,3 +1,10 @@
+import { randomBytes, timingSafeEqual } from 'crypto';
+import {
+  isValidAddress,
+  isValidName,
+  normalizeKhPhone,
+} from '../common/helpers/contact.helper';
+import { UpdateOrderDetailsDto } from './dto/update-order-details.dto';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -42,6 +49,19 @@ import {
 } from './types/order-response.type';
 
 const RESERVED_STATUSES: OrderStatus[] = ['pending', 'paid', 'processing'];
+/** Constant-time check of a guest's order key (missing keys never match). */
+function tokenMatches(
+  given: string | null | undefined,
+  stored: string | null | undefined,
+): boolean {
+  if (!given || !stored) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(stored);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Before packing starts the customer may still fix their details. */
+const EDITABLE_STATUSES: OrderStatus[] = ['pending', 'paid'];
 const COMMITTED_STATUSES: OrderStatus[] = ['shipped', 'completed'];
 
 /**
@@ -374,6 +394,9 @@ export class OrdersService {
       );
     }
 
+    // The placing shopper's key to this order (see OrderEntity.accessToken).
+    const accessToken = randomBytes(24).toString('base64url');
+
     const result = await this.dataSource.transaction(async (manager) => {
       // Merge duplicate variant lines so stock is locked/moved once per variant.
       const qtyByVariant = new Map<string, number>();
@@ -508,6 +531,32 @@ export class OrdersService {
         customerPhone = customerPhone ?? customer.phoneNumber;
       }
 
+      // Online orders must be reachable: a real name, a Cambodian phone and
+      // (for delivery) an address a rider can find.
+      if (isOnline) {
+        const phone = normalizeKhPhone(customerPhone);
+        if (!isValidName(customerName)) {
+          throw new BadRequestException('Please enter your full name');
+        }
+        if (!phone) {
+          throw new BadRequestException(
+            'Please enter a valid Cambodian phone number (e.g. 012 345 678)',
+          );
+        }
+        customerPhone = phone;
+        // Guests type the address; signed-in customers pick a saved one.
+        if (
+          !customerId &&
+          dto.deliveryMethod !== 'pickup' &&
+          dto.deliveryAddress !== undefined &&
+          !isValidAddress(dto.deliveryAddress)
+        ) {
+          throw new BadRequestException(
+            'Please enter a full delivery address (house no., street, area)',
+          );
+        }
+      }
+
       // Payments taken now (in-store defaults to a single cash payment).
       const payments: {
         method: 'cash' | 'khqr' | 'aba';
@@ -560,6 +609,7 @@ export class OrdersService {
         voucherCode: voucher?.code ?? null,
         note: dto.note ?? null,
         stockHeld: isOnline,
+        accessToken: isOnline ? accessToken : null,
       });
       const savedOrder = await orderRepo.save(order);
 
@@ -614,7 +664,7 @@ export class OrdersService {
       );
     }
 
-    return result;
+    return isOnline ? { ...result, accessToken } : result;
   }
 
   // ---------------------------------------------------------------------------
@@ -852,33 +902,141 @@ export class OrdersService {
   }
 
   /**
-   * Guest order tracking: an order is returned only when its number AND the
-   * phone used at checkout both match, so nobody can browse other people's
-   * orders. Unpaid / expired pay-first checkouts aren't real orders — skipped.
+   * A customer corrects their contact / delivery details. Allowed only until
+   * the shop starts packing (pending or paid), so staff never work from
+   * changing information. The caller proves ownership: the logged-in customer
+   * id, or — for a guest — the order number plus the phone on the order.
    */
-  async trackGuestOrders(
-    lookups: { orderNumber: string; phone: string }[],
-  ): Promise<OrderResponse[]> {
-    // Compare phones by their local digits: "+855 16 757 563" = "016757563".
+  async updateCustomerDetails(
+    owner:
+      | { customerId: string; orderId: string }
+      | { orderNumber: string; token: string },
+    dto: UpdateOrderDetailsDto,
+  ): Promise<OrderDetailResponse> {
+    const order =
+      'customerId' in owner
+        ? await this.orderRepository.findOne({
+            where: { id: owner.orderId, customerId: owner.customerId },
+          })
+        : await this.orderRepository.findOne({
+            where: { orderNumber: owner.orderNumber.trim().toUpperCase() },
+          });
+    // A guest must hold the order's secret key (never selected by default).
+    const key =
+      'token' in owner && order !== null
+        ? await this.orderRepository.findOne({
+            where: { id: order.id },
+            select: { id: true, accessToken: true },
+          })
+        : null;
+    if (
+      order === null ||
+      order.source !== 'online' ||
+      ('token' in owner && !tokenMatches(owner.token, key?.accessToken))
+    ) {
+      throw new NotFoundException('Order not found');
+    }
+    if (!EDITABLE_STATUSES.includes(order.status)) {
+      throw new BadRequestException(
+        'This order is already being prepared — please contact the shop to change it',
+      );
+    }
+
+    if (dto.customerName !== undefined) {
+      if (!isValidName(dto.customerName)) {
+        throw new BadRequestException('Please enter your full name');
+      }
+      order.customerName = dto.customerName.trim();
+    }
+    if (dto.customerPhone !== undefined) {
+      const phone = normalizeKhPhone(dto.customerPhone);
+      if (!phone) {
+        throw new BadRequestException(
+          'Please enter a valid Cambodian phone number (e.g. 012 345 678)',
+        );
+      }
+      order.customerPhone = phone;
+    }
+    // Only delivery orders have an address to correct.
+    if (dto.deliveryAddress !== undefined && order.deliveryAddress !== null) {
+      if (!isValidAddress(dto.deliveryAddress)) {
+        throw new BadRequestException(
+          'Please enter a full delivery address (house no., street, area)',
+        );
+      }
+      order.deliveryAddress = dto.deliveryAddress.trim();
+      if (dto.deliveryLat !== undefined && dto.deliveryLng !== undefined) {
+        order.deliveryLat = dto.deliveryLat;
+        order.deliveryLng = dto.deliveryLng;
+      }
+    }
+    if (dto.note !== undefined) order.note = dto.note.trim() || null;
+
+    await this.orderRepository.save(order);
+    this.realtime.publish('orders');
+    return { data: await this.buildDetail(this.dataSource.manager, order.id) };
+  }
+
+  /**
+   * One-time upgrade for guest orders saved on a device before order keys
+   * existed (the device kept the order number + checkout phone). Works only
+   * while the order has NO key yet; it then gets one and the phone stops
+   * being enough — so it can't be used to peek at orders placed since.
+   */
+  async claimLegacyGuestOrder(
+    orderNumber: string,
+    phone: string,
+  ): Promise<{ token: string } | null> {
     const phoneKey = (p: string | null | undefined) =>
       (p ?? '').replace(/\D/g, '').replace(/^855/, '').replace(/^0+/, '');
-    const wanted = new Map<string, string>();
-    for (const l of lookups) {
-      const key = phoneKey(l.phone);
-      if (key.length >= 6) wanted.set(l.orderNumber.trim().toUpperCase(), key);
+    const order = await this.orderRepository.findOne({
+      where: {
+        orderNumber: orderNumber.trim().toUpperCase(),
+        source: 'online',
+      },
+      select: { id: true, customerPhone: true, accessToken: true },
+    });
+    if (
+      order === null ||
+      order.accessToken !== null ||
+      phoneKey(phone).length < 6 ||
+      phoneKey(phone) !== phoneKey(order.customerPhone)
+    ) {
+      return null;
     }
-    if (wanted.size === 0) return [];
+    const token = randomBytes(24).toString('base64url');
+    // Only if still keyless — two devices racing can't both claim it.
+    const res = await this.orderRepository
+      .createQueryBuilder()
+      .update()
+      .set({ accessToken: token })
+      .where('id = :id AND access_token IS NULL', { id: order.id })
+      .execute();
+    return res.affected ? { token } : null;
+  }
 
+  /**
+   * Guest orders on a shopper's device: each is shown only with the secret key
+   * it was placed with — order numbers and phones are guessable, keys aren't.
+   * Unpaid / expired pay-first checkouts aren't real orders — skipped.
+   */
+  async trackGuestOrders(
+    lookups: { orderNumber: string; token: string }[],
+  ): Promise<OrderResponse[]> {
+    const wanted = new Map(
+      lookups.map((l) => [l.orderNumber.trim().toUpperCase(), l.token]),
+    );
+    if (wanted.size === 0) return [];
     const orders = await this.orderRepository.find({
       where: {
         orderNumber: In([...wanted.keys()]),
         source: 'online',
         status: Not(In(HIDDEN_STATUSES)),
       },
-      select: ['id', 'orderNumber', 'customerPhone'],
+      select: { id: true, orderNumber: true, accessToken: true },
     });
-    const matches = orders.filter(
-      (o) => wanted.get(o.orderNumber) === phoneKey(o.customerPhone),
+    const matches = orders.filter((o) =>
+      tokenMatches(wanted.get(o.orderNumber), o.accessToken),
     );
     return Promise.all(
       matches.map((o) => this.buildDetail(this.dataSource.manager, o.id)),
