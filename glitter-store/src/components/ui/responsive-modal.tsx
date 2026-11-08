@@ -63,7 +63,8 @@ export function ResponsiveModal({
                     <DrawerPrimitive.Overlay className="fixed inset-0 z-9999 bg-black/60 backdrop-blur-sm" />
                     <DrawerPrimitive.Content
                         className={cn(
-                            'fixed inset-x-0 bottom-0 z-9999 flex max-h-[92vh] flex-col rounded-t-3xl bg-white outline-none dark:bg-zinc-900',
+                            // mx-auto: centred when a caller caps the width (e.g. sm:max-w-md).
+                            'fixed inset-x-0 bottom-0 z-9999 mx-auto flex max-h-[92vh] flex-col rounded-t-3xl bg-white outline-none dark:bg-zinc-900',
                             className,
                         )}
                     >

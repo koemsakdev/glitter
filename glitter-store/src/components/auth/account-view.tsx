@@ -1,5 +1,7 @@
 'use client';
 
+import { GuestAccountView } from '@/components/account/guest-account-view';
+import type { Branch } from '@/lib/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,7 +61,14 @@ interface OrderRow {
     itemCount?: number;
 }
 
-export function AccountView({ lang: initialLang }: { lang: Lang }) {
+export function AccountView({
+    lang: initialLang,
+    guest,
+}: {
+    lang: Lang;
+    /** Contact details for the no-account page. */
+    guest: { telegramUrl?: string; phone?: string; branches: Branch[] };
+}) {
     const { lang } = useLang(initialLang);
     const router = useRouter();
     const { user, loading, logout, authFetch, refreshUser } = useAuth();
@@ -110,10 +119,6 @@ export function AccountView({ lang: initialLang }: { lang: Lang }) {
     }
 
     useEffect(() => {
-        if (!loading && !user) router.replace('/account/login');
-    }, [loading, user, router]);
-
-    useEffect(() => {
         if (!user) return;
         let active = true;
 
@@ -137,8 +142,12 @@ export function AccountView({ lang: initialLang }: { lang: Lang }) {
         };
     }, [user, authFetch]);
 
-    if (loading || !user) {
+    if (loading) {
         return <AccountSkeleton />;
+    }
+    // No account: orders placed on this device, tracking, sign-up and help.
+    if (!user) {
+        return <GuestAccountView lang={lang} {...guest} />;
     }
 
     const verified = !!(user.emailVerifiedAt || user.phoneVerifiedAt);

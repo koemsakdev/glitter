@@ -6,7 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  MoreThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import { BranchEntity } from '../branch/entities/branch.entity';
 import { ProductImageEntity } from '../product-images/entities/product-image.entity';
 import { ProductVariantEntity } from '../product-variants/entities/product-variant.entity';
@@ -43,6 +50,16 @@ const COMMITTED_STATUSES: OrderStatus[] = ['shipped', 'completed'];
  * Hidden from the dashboard list, customer history and KPI counts.
  */
 const HIDDEN_STATUSES: OrderStatus[] = ['awaiting_payment', 'expired'];
+
+/**
+ * Longest an unpaid pay-first order may keep stock from other shoppers. A KHQR
+ * lives 5 minutes, so this covers it plus a margin without letting an
+ * abandoned checkout block the last units for long.
+ */
+const MAX_HOLD_MINUTES = 10;
+
+/** Advisory lock key that serializes order-number allocation. */
+const ORDER_NUMBER_LOCK = 720_001;
 
 /** Payment options that must be paid up-front (before the order is "real"). */
 const PREPAY_METHODS = new Set(['khqr', 'aba_khqr', 'aba_ecommerce']);
@@ -134,6 +151,13 @@ export class OrdersService {
     private readonly vouchers: VouchersService,
   ) {}
 
+  /** Called when a new hold opens, so the reconciler can start watching it. */
+  private holdOpenedListener: (() => void) | null = null;
+
+  onHoldOpened(listener: () => void): void {
+    this.holdOpenedListener = listener;
+  }
+
   /** True while the storefront is in maintenance mode. */
   private async isMaintenanceOn(): Promise<boolean> {
     const row = await this.appSettingRepository.findOne({
@@ -184,7 +208,7 @@ export class OrdersService {
 
   /**
    * Minutes an unpaid pay-first (KHQR) order holds its reserved stock before it
-   * auto-cancels. Admin-configurable via `delivery.holdMinutes` (default 30).
+   * expires. Set via `delivery.holdMinutes`, capped at MAX_HOLD_MINUTES.
    */
   private async loadHoldMinutes(): Promise<number> {
     try {
@@ -196,12 +220,14 @@ export class OrdersService {
           delivery?: { holdMinutes?: number };
         };
         const m = cfg.delivery?.holdMinutes;
-        if (typeof m === 'number' && m > 0) return m;
+        if (typeof m === 'number' && m > 0) {
+          return Math.min(m, MAX_HOLD_MINUTES);
+        }
       }
     } catch {
       // fall through to default
     }
-    return 30;
+    return MAX_HOLD_MINUTES;
   }
 
   /** Minutes an unpaid pay-first hold survives before it may expire — exposed
@@ -248,7 +274,15 @@ export class OrdersService {
     });
   }
 
-  /** Mark an unpaid pay-first hold expired (silent: no stock, no notice). */
+  /** The order's ABA tran id if it is still an open, unpaid pay-first hold. */
+  async findOpenHold(id: string): Promise<{ abaTranId: string | null } | null> {
+    return this.orderRepository.findOne({
+      where: { id, status: 'awaiting_payment', paymentStatus: 'unpaid' },
+      select: ['id', 'abaTranId'],
+    });
+  }
+
+  /** Mark an unpaid pay-first hold expired: its stock goes back on sale. */
   async expireHold(id: string): Promise<void> {
     await this.updateStatus(id, 'expired');
   }
@@ -432,25 +466,15 @@ export class OrdersService {
         subtotal - discountTotal + shippingCost + taxAmount,
       );
 
-      // A pay-first (KHQR) online order isn't a real order until it's paid, so
-      // it holds NO stock at checkout — the units are only reserved once ABA
-      // confirms payment (see applyStatusStock: awaiting_payment → paid).
       const isInStore = dto.source === 'in_store';
       const isPrepay = isOnline && isPrepayMethod(dto.paymentMethod);
 
-      // Pay-first holds nothing until paid, but must never let the customer
-      // pay for items that are out of stock — check availability now.
-      if (isPrepay) {
-        await this.inventoryService.assertAvailableTx(
-          manager,
-          branchId,
-          qtyByVariant,
-        );
-      }
-
-      // Move stock: in-store sells now; online (COD/pickup) reserves a hold;
-      // pay-first holds nothing until paid.
-      for (const vid of variantIds) {
+      // Move stock: in-store sells now; every online order reserves it. Rows
+      // are locked, so when several shoppers want the last units the first to
+      // check out holds them and the rest get a readable "only N left". An
+      // unpaid pay-first hold is released when it's cancelled or expires.
+      // Sorted so two orders always lock rows in the same order (no deadlock).
+      for (const vid of [...variantIds].sort()) {
         const quantity = qtyByVariant.get(vid)!;
         if (isInStore) {
           await this.inventoryService.sellStockTx(
@@ -459,7 +483,7 @@ export class OrdersService {
             branchId,
             quantity,
           );
-        } else if (!isPrepay) {
+        } else {
           await this.inventoryService.reserveStockTx(
             manager,
             vid,
@@ -535,7 +559,7 @@ export class OrdersService {
         paymentReference: dto.paymentReference?.trim() || null,
         voucherCode: voucher?.code ?? null,
         note: dto.note ?? null,
-        stockHeld: isOnline && !isPrepay,
+        stockHeld: isOnline,
       });
       const savedOrder = await orderRepo.save(order);
 
@@ -568,6 +592,10 @@ export class OrdersService {
       this.realtime.publish('orders');
       return { data: await this.buildDetail(manager, savedOrder.id) };
     });
+
+    if (isOnline && isPrepayMethod(dto.paymentMethod)) {
+      this.holdOpenedListener?.();
+    }
 
     // Notify staff of a new online order (after the transaction commits). A
     // pay-first (KHQR) order isn't announced until it's actually paid — staff
@@ -744,6 +772,12 @@ export class OrdersService {
     if (order.paymentStatus === 'paid') {
       throw new BadRequestException('Order is already paid');
     }
+    // Its stock is no longer held, so it must not be payable any more.
+    if (order.status === 'expired' || order.status === 'cancelled') {
+      throw new BadRequestException(
+        'This checkout has ended — please place your order again',
+      );
+    }
     const tranId = order.orderNumber.replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
     if (order.abaTranId !== tranId) {
       order.abaTranId = tranId;
@@ -815,6 +849,40 @@ export class OrdersService {
       throw new NotFoundException(`Order ${id} not found`);
     }
     return { data };
+  }
+
+  /**
+   * Guest order tracking: an order is returned only when its number AND the
+   * phone used at checkout both match, so nobody can browse other people's
+   * orders. Unpaid / expired pay-first checkouts aren't real orders — skipped.
+   */
+  async trackGuestOrders(
+    lookups: { orderNumber: string; phone: string }[],
+  ): Promise<OrderResponse[]> {
+    // Compare phones by their local digits: "+855 16 757 563" = "016757563".
+    const phoneKey = (p: string | null | undefined) =>
+      (p ?? '').replace(/\D/g, '').replace(/^855/, '').replace(/^0+/, '');
+    const wanted = new Map<string, string>();
+    for (const l of lookups) {
+      const key = phoneKey(l.phone);
+      if (key.length >= 6) wanted.set(l.orderNumber.trim().toUpperCase(), key);
+    }
+    if (wanted.size === 0) return [];
+
+    const orders = await this.orderRepository.find({
+      where: {
+        orderNumber: In([...wanted.keys()]),
+        source: 'online',
+        status: Not(In(HIDDEN_STATUSES)),
+      },
+      select: ['id', 'orderNumber', 'customerPhone'],
+    });
+    const matches = orders.filter(
+      (o) => wanted.get(o.orderNumber) === phoneKey(o.customerPhone),
+    );
+    return Promise.all(
+      matches.map((o) => this.buildDetail(this.dataSource.manager, o.id)),
+    );
   }
 
   async getStats(branchId?: string): Promise<OrderStatsResponse> {
@@ -897,6 +965,13 @@ export class OrdersService {
     let notify: { customerId: string; orderNumber: string } | null = null;
     const result = await this.dataSource.transaction(async (manager) => {
       const orderRepo = manager.getRepository(OrderEntity);
+      // Serialize status changes: a payment confirmation, the reconciler and a
+      // customer's cancel can race, and must not move the stock twice.
+      await orderRepo.findOne({
+        where: { id },
+        select: ['id'],
+        lock: { mode: 'pessimistic_write' },
+      });
       const order = await orderRepo.findOne({
         where: { id },
         relations: ['items'],
@@ -968,36 +1043,48 @@ export class OrdersService {
         (from === 'awaiting_payment' || from === 'expired') &&
         to === 'paid'
       ) {
-        // Pay-first order just got paid — reserve its stock now (deferred from
-        // checkout). All-or-nothing: if stock ran out during the payment
-        // window the order is still real (it's paid) but holds nothing, and
-        // fulfilment takes the units from available stock instead.
-        try {
-          // Savepoint: a shortfall on a later line undoes earlier lines.
-          await manager.transaction(async (sp) => {
-            await this.inventoryService.assertAvailableTx(
-              sp,
-              order.branchId,
-              this.qtyByVariant(items),
-            );
-            for (const item of items) {
-              await this.inventoryService.reserveStockTx(
+        // Still held from checkout → nothing to move. Only a payment landing
+        // after its hold expired has to take the stock again. All-or-nothing:
+        // if it's gone the order is still real (it's paid) but holds nothing,
+        // and fulfilment takes the units from available stock instead.
+        if (!order.stockHeld) {
+          try {
+            // Savepoint: a shortfall on a later line undoes earlier lines.
+            await manager.transaction(async (sp) => {
+              await this.inventoryService.assertAvailableTx(
                 sp,
-                item.productVariantId,
                 order.branchId,
-                item.quantity,
+                this.qtyByVariant(items),
               );
-            }
-          });
-          order.stockHeld = true;
-        } catch (err) {
-          order.stockHeld = false;
-          this.logger.warn(
-            `Paid order ${order.orderNumber} could not reserve stock: ${
-              err instanceof Error ? err.message : String(err)
-            }`,
+              for (const item of items) {
+                await this.inventoryService.reserveStockTx(
+                  sp,
+                  item.productVariantId,
+                  order.branchId,
+                  item.quantity,
+                );
+              }
+            });
+            order.stockHeld = true;
+          } catch (err) {
+            this.logger.warn(
+              `Paid order ${order.orderNumber} could not reserve stock: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
+          }
+        }
+      } else if (
+        from === 'awaiting_payment' &&
+        (to === 'expired' || to === 'cancelled')
+      ) {
+        // Abandoned checkout: put the held units back on sale.
+        if (order.stockHeld) {
+          await each((v, b, q) =>
+            this.inventoryService.releaseStockTx(manager, v, b, q),
           );
         }
+        order.stockHeld = false;
       } else if (to === 'cancelled' && RESERVED_STATUSES.includes(from)) {
         if (order.stockHeld) {
           await each((v, b, q) =>
@@ -1051,7 +1138,13 @@ export class OrdersService {
   private async generateOrderNumber(
     repo: Repository<OrderEntity>,
   ): Promise<string> {
-    const count = await repo.count();
+    // Held until this order commits, so simultaneous checkouts can't both count
+    // the same total and collide. Taken after the stock locks, which keeps the
+    // lock order consistent between orders.
+    await repo.manager.query('SELECT pg_advisory_xact_lock($1)', [
+      ORDER_NUMBER_LOCK,
+    ]);
+    const count = await repo.count({ withDeleted: true });
     return `ORD-${String(count + 1).padStart(6, '0')}`;
   }
 

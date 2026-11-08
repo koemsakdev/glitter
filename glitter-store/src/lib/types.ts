@@ -162,6 +162,8 @@ export interface OrderDetail extends OrderSummary {
     customerName: string | null;
     customerPhone: string | null;
     paymentProofUrl: string | null;
+    /** Transaction id the customer gave for a bank QR payment. */
+    paymentReference: string | null;
     deliveryLat: number | null;
     deliveryLng: number | null;
     items: OrderItem[];

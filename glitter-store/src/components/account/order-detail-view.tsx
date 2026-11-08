@@ -2,8 +2,9 @@
 
 import { SafeImg } from '@/components/ui/safe-img';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { MapPin, Package, Receipt, Store } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { MapPin, Package, Receipt, Store, UserRound } from 'lucide-react';
+import { OrderProgress } from '@/components/account/order-progress';
 import { BackLink } from '@/components/ui/back-link';
 import { MobileAppBar } from '@/components/ui/mobile-app-bar';
 import { ReceiptModal } from '@/components/account/receipt-modal';
@@ -20,8 +21,8 @@ import {
 import type { OrderInfo } from '@/components/checkout/receipt-card';
 import type { OrderDetail } from '@/lib/types';
 import { onLiveChange } from '@/lib/realtime';
+import { readGuestOrders, trackOrders } from '@/lib/guest-orders';
 import { ImageLightbox } from '@/components/image-lightbox';
-
 
 /** A clean, consistent payment label. ABA/KHQR always reads "ABA KHQR"
  *  (regardless of what was stored — some old orders have a "(proof uploaded)"
@@ -41,6 +42,11 @@ function cleanPaymentName(
 }
 
 /** Build the printable-receipt snapshot from a fetched order. */
+/** Picked up at a branch (no delivery address) rather than delivered. */
+function isPickupOrder(order: OrderDetail): boolean {
+    return !order.deliveryAddress && !!order.branchName;
+}
+
 function toOrderInfo(order: OrderDetail): OrderInfo {
     const online =
         order.paymentMethod !== 'cod' && order.paymentMethod !== 'on_pickup';
@@ -48,6 +54,9 @@ function toOrderInfo(order: OrderDetail): OrderInfo {
         orderNumber: order.orderNumber,
         date: order.createdAt,
         customerName: order.customerName ?? '',
+        customerPhone: order.customerPhone ?? '',
+        deliveryAddress: order.deliveryAddress ?? '',
+        pickupBranch: isPickupOrder(order) ? (order.branchName ?? '') : '',
         subtotal: order.subtotal,
         fee: order.shippingCost,
         discount: order.discountTotal,
@@ -102,20 +111,32 @@ export function OrderDetailView({
     );
     const [receiptOpen, setReceiptOpen] = useState(false);
 
+    // No account: only orders saved on this device (found by number + phone).
+    const guestRef = useMemo(
+        () => (user ? null : readGuestOrders().find((r) => r.id === id)),
+        [user, id],
+    );
     useEffect(() => {
-        if (!loading && !user) router.replace('/account/login');
-    }, [loading, user, router]);
+        if (!loading && !user && !guestRef) router.replace('/account');
+    }, [loading, user, guestRef, router]);
 
     useEffect(() => {
-        if (!user) return;
+        if (loading || (!user && !guestRef)) return;
         let active = true;
+        function fetchOrder(): Promise<{ data?: OrderDetail }> {
+            if (guestRef) {
+                return trackOrders([guestRef]).then((list) => ({
+                    data: list.find((o) => o.id === id),
+                }));
+            }
+            return authFetch(`/api/account/orders/${id}`).then((r) => {
+                if (!r.ok) throw new Error('not found');
+                return r.json() as Promise<{ data?: OrderDetail }>;
+            });
+        }
         function load() {
-            authFetch(`/api/account/orders/${id}`)
-                .then((r) => {
-                    if (!r.ok) throw new Error('not found');
-                    return r.json();
-                })
-                .then((d: { data?: OrderDetail }) => {
+            fetchOrder()
+                .then((d) => {
                     if (!active) return;
                     if (d.data) {
                         setOrder(d.data);
@@ -132,7 +153,7 @@ export function OrderDetailView({
             active = false;
             off();
         };
-    }, [user, authFetch, id]);
+    }, [loading, user, guestRef, authFetch, id]);
 
     if (state === 'loading') {
         return (
@@ -172,7 +193,13 @@ export function OrderDetailView({
     const proof = fileUrl(order.paymentProofUrl);
     const dateStr = new Date(order.createdAt).toLocaleString(
         lang === 'km' ? 'km-KH' : 'en-US',
-        { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+        {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        },
     );
     const orderInfo = toOrderInfo(order);
     // Show the ABA KHQR mark for ABA/KHQR payments.
@@ -246,6 +273,15 @@ export function OrderDetailView({
                 </div>
             </div>
 
+            {/* Where the order is now */}
+            <div className="mt-4 rounded-2xl border border-zinc-100 bg-white px-3 py-5 shadow-sm sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
+                <OrderProgress
+                    lang={lang}
+                    status={order.status}
+                    pickup={isPickupOrder(order)}
+                />
+            </div>
+
             {/* Items */}
             <Section title={tr(lang, 'orderItems')}>
                 <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -310,6 +346,13 @@ export function OrderDetailView({
             {/* Delivery */}
             <Section title={tr(lang, 'deliveryInfo')}>
                 <div className="space-y-2 px-5 py-4 text-sm">
+                    {order.customerName && (
+                        <Row
+                            icon={UserRound}
+                            label={order.customerName}
+                            value={order.customerPhone ?? ''}
+                        />
+                    )}
                     {order.deliveryMethodName && (
                         <Row
                             icon={Store}
@@ -327,7 +370,10 @@ export function OrderDetailView({
                     {order.branchName && (
                         <Row
                             icon={Store}
-                            label={tr(lang, 'branch')}
+                            label={tr(
+                                lang,
+                                isPickupOrder(order) ? 'pickupAt' : 'shipsFrom',
+                            )}
                             value={order.branchName}
                         />
                     )}
@@ -366,6 +412,16 @@ export function OrderDetailView({
                             {paymentStatusLabel(lang, order.paymentStatus)}
                         </span>
                     </div>
+                    {order.paymentReference && (
+                        <div className="flex items-center justify-between gap-3">
+                            <span className="text-zinc-500 dark:text-zinc-400">
+                                {tr(lang, 'receiptTxn')}
+                            </span>
+                            <span className="font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                                {order.paymentReference}
+                            </span>
+                        </div>
+                    )}
                     {proof && (
                         <div>
                             <p className="mb-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">

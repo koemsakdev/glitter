@@ -1,5 +1,8 @@
 'use client';
 
+import { StockHint } from '@/components/stock-hint';
+import { QuantityInput } from '@/components/ui/quantity-input';
+import { useLiveStock } from '@/lib/live-stock';
 import { SafeImg } from '@/components/ui/safe-img';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -51,8 +54,16 @@ export function AddToCartDialog({
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
-    const { addItem } = useCart();
-    const variants = product.variants ?? [];
+    const { addItem, items } = useCart();
+    const baseVariants = product.variants ?? [];
+    // The listing may be cached and counts reserved units — use live stock.
+    const { stock: liveStock } = useLiveStock(
+        open ? baseVariants.map((v) => v.id) : [],
+    );
+    const variants = baseVariants.map((v) => ({
+        ...v,
+        quantityInStock: liveStock?.[v.id] ?? v.quantityInStock,
+    }));
 
     const sizes = [
         ...new Set(variants.map((v) => v.size).filter(Boolean) as string[]),
@@ -76,7 +87,7 @@ export function AddToCartDialog({
     const [color, setColor] = useState<string | null>(
         hasColors ? (firstInStock?.color ?? null) : null,
     );
-    const [qty, setQty] = useState(1);
+    const [pickedQty, setQty] = useState(1);
     const [error, setError] = useState('');
 
     const selected =
@@ -87,8 +98,15 @@ export function AddToCartDialog({
         ) ?? (!hasSizes && !hasColors ? firstInStock : undefined);
 
     const price = selected?.effectivePrice ?? product.price;
-    const maxQty = selected?.quantityInStock ?? 0;
-    const canAdd = !!selected && selected.quantityInStock > 0;
+    const stockLeft = selected?.quantityInStock ?? 0;
+    const inCart = selected
+        ? (items.find((x) => x.variantId === selected.id)?.quantity ?? 0)
+        : 0;
+    // What can still be added once the cart's share is taken out.
+    const maxQty = Math.max(0, stockLeft - inCart);
+    const qty = Math.min(pickedQty, Math.max(1, maxQty));
+    const canAdd = maxQty > 0;
+    const allInCart = stockLeft > 0 && maxQty === 0;
 
     // Show EVERY colour (like the dashboard). Colours not made in the
     // selected size are faded; tapping one switches to a size that has it.
@@ -154,7 +172,8 @@ export function AddToCartDialog({
                 colorHex: selected.colorHex,
                 unitPrice: price,
             },
-            Math.min(qty, maxQty || qty),
+            qty,
+            stockLeft,
         );
         onOpenChange(false);
     }
@@ -174,7 +193,7 @@ export function AddToCartDialog({
         lang,
         colors.find((c) => c.key === color)?.name,
     );
-    const inStock = product.totalStock > 0;
+    const inStock = variants.some((v) => v.quantityInStock > 0);
     const hasDiscount =
         product.originalPrice != null && product.originalPrice > price;
     const discountPct = hasDiscount
@@ -385,41 +404,32 @@ export function AddToCartDialog({
                 </div>
 
                 {/* Footer: qty + add */}
+                <div className="px-5 pb-3 empty:hidden">
+                    <StockHint
+                        lang={lang}
+                        stockLeft={stockLeft}
+                        inCart={inCart}
+                    />
+                </div>
                 <div className="flex items-center gap-3 border-t border-zinc-100 px-5 py-4 dark:border-zinc-800">
-                    <div className="flex items-center rounded-full border border-zinc-200 dark:border-zinc-700">
-                        <button
-                            type="button"
-                            aria-label="-"
-                            disabled={qty <= 1}
-                            onClick={() => setQty((q) => Math.max(1, q - 1))}
-                            className="flex size-10 items-center justify-center text-lg text-zinc-600 disabled:opacity-40 dark:text-zinc-300"
-                        >
-                            −
-                        </button>
-                        <span className="w-8 text-center text-sm font-semibold tabular-nums">
-                            {qty}
-                        </span>
-                        <button
-                            type="button"
-                            aria-label="+"
-                            disabled={canAdd && qty >= maxQty}
-                            onClick={() =>
-                                setQty((q) =>
-                                    maxQty ? Math.min(maxQty, q + 1) : q + 1,
-                                )
-                            }
-                            className="flex size-10 items-center justify-center text-lg text-zinc-600 disabled:opacity-40 dark:text-zinc-300"
-                        >
-                            +
-                        </button>
-                    </div>
+                    <QuantityInput
+                        value={qty}
+                        max={maxQty}
+                        onChange={setQty}
+                        lang={lang}
+                        disabled={!canAdd}
+                    />
                     <button
                         type="button"
                         onClick={handleAdd}
                         disabled={!canAdd}
                         className="flex-1 rounded-full bg-(--brand) px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-(--brand)/25 transition-all hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        {tr(lang, 'addToCart')}
+                        {canAdd
+                            ? tr(lang, 'addToCart')
+                            : allInCart
+                              ? tr(lang, 'stockAllInCart')
+                              : tr(lang, 'outOfStock')}
                     </button>
                 </div>
             </div>

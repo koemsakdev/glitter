@@ -20,8 +20,12 @@ import { Public } from '../auth/decorators/public.decorator';
 import { createDiskStorage } from '../common/helpers/multer.helper';
 import { ImageOptimizationService } from '../common/services/image-optimization.service';
 import { CreateOnlineOrderDto } from './dto/create-online-order.dto';
+import { TrackOrdersDto } from './dto/track-orders.dto';
 import { OrdersService } from './orders.service';
-import { OrderDetailResponse } from './types/order-response.type';
+import {
+  OrderDetailResponse,
+  OrderResponse,
+} from './types/order-response.type';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_PROOF_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -91,6 +95,16 @@ export class OrdersPublicController {
       },
       '',
     );
+  }
+
+  @Public()
+  @Post('track')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Track guest orders by order number + checkout phone',
+  })
+  async track(@Body() dto: TrackOrdersDto): Promise<{ data: OrderResponse[] }> {
+    return { data: await this.service.trackGuestOrders(dto.orders) };
   }
 
   @Public()

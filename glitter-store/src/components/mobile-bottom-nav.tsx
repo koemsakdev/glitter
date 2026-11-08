@@ -123,7 +123,7 @@ export function MobileBottomNav({ lang: initialLang }: { lang: Lang }) {
                 {tab('/stores', tr(lang, 'navLocation'), MapPin, isActive('/stores'))}
 
                 {tab(
-                    user ? '/account' : '/account/login',
+                    '/account',
                     tr(lang, 'profile'),
                     User,
                     isActive('/account', true) || pathname === '/account/login',

@@ -236,7 +236,7 @@ export function MobileMenu({
                     <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
                     <SheetClose asChild>
                         <Link
-                            href={user ? '/account' : '/account/login'}
+                            href="/account"
                             className="flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800"
                         >
                             {user ? (

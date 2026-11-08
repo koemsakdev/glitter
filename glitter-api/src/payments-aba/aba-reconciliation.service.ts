@@ -17,8 +17,8 @@ import { AbaPaywayService } from './aba-payway.service';
  * PAID order — money taken, no order. So each sweep we:
  *
  *  1. Ask ABA for each open hold's real status; APPROVED → confirm it (which
- *     reserves stock + notifies). A hold is only expired once its window has
- *     lapsed AND ABA still reports it unpaid — never on a timer alone.
+ *     notifies). A hold is only expired once its window has lapsed and ABA
+ *     doesn't report it paid.
  *  2. Re-check recently-expired holds for a short grace window, so a payment
  *     that settled just after expiry is still honoured (expired → paid revival).
  *
@@ -37,6 +37,7 @@ export class AbaReconciliationService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private stopped = false;
+  private wakeRequested = false;
 
   /** Poll cadence while a KHQR hold is pending / recently expired. */
   private static readonly FAST_MS = 60_000;
@@ -60,7 +61,18 @@ export class AbaReconciliationService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
+    this.orders.onHoldOpened(() => this.wake());
     this.scheduleNext(AbaReconciliationService.BOOT_MS);
+  }
+
+  /** A new hold opened: leave the idle heartbeat so it expires on time. */
+  private wake(): void {
+    if (this.running) {
+      this.wakeRequested = true;
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.scheduleNext(AbaReconciliationService.FAST_MS);
   }
 
   onModuleDestroy(): void {
@@ -84,8 +96,10 @@ export class AbaReconciliationService implements OnModuleInit, OnModuleDestroy {
     try {
       hasWork = await this.sweep();
     } finally {
+      const fast = hasWork || this.wakeRequested;
+      this.wakeRequested = false;
       this.scheduleNext(
-        hasWork
+        fast
           ? AbaReconciliationService.FAST_MS
           : AbaReconciliationService.IDLE_MS,
       );
@@ -131,11 +145,17 @@ export class AbaReconciliationService implements OnModuleInit, OnModuleDestroy {
       for (const h of holds) {
         try {
           if (enabled && h.abaTranId) {
-            const status = await this.aba.checkTransaction(h.abaTranId);
-            if (status === 'APPROVED') {
-              await this.orders.confirmAbaPayment(h.abaTranId);
-              confirmed += 1;
-              continue;
+            try {
+              const status = await this.aba.checkTransaction(h.abaTranId);
+              if (status === 'APPROVED') {
+                await this.orders.confirmAbaPayment(h.abaTranId);
+                confirmed += 1;
+                continue;
+              }
+            } catch {
+              // ABA unreachable: don't let that keep stock held forever. If
+              // the window lapses it expires below, and the grace re-check
+              // still revives it if the payment did go through.
             }
           }
           // Only expire once the hold window has fully lapsed. (With ABA off we

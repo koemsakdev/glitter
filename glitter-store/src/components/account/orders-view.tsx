@@ -28,7 +28,8 @@ export function OrdersView({ lang: initialLang }: { lang: Lang }) {
     const [ordersLoading, setOrdersLoading] = useState(true);
 
     useEffect(() => {
-        if (!loading && !user) router.replace('/account/login');
+        // No account: the account page lists this device's orders.
+        if (!loading && !user) router.replace('/account');
     }, [loading, user, router]);
 
     useEffect(() => {

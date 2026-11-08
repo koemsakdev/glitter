@@ -2,7 +2,11 @@ import Link from 'next/link';
 import { Check, Download, Loader2, Send } from 'lucide-react';
 import { tr, type Lang } from '@/lib/locale';
 import { useReceiptDownload } from '@/lib/receipt-image';
-import { ReceiptCard, type OrderInfo, type VerifiedReceipt } from './receipt-card';
+import {
+    ReceiptCard,
+    type OrderInfo,
+    type VerifiedReceipt,
+} from './receipt-card';
 
 export type { OrderInfo, VerifiedReceipt };
 
@@ -16,7 +20,7 @@ export function OrderReceiptScreen({
     brandName,
     logoUrl,
     telegramUrl,
-    showMyOrders,
+    isGuest,
 }: {
     lang: Lang;
     placed: string | null;
@@ -25,7 +29,8 @@ export function OrderReceiptScreen({
     brandName?: string;
     logoUrl?: string | null;
     telegramUrl?: string;
-    showMyOrders: boolean;
+    /** No account: the order is saved on this device — say how to find it. */
+    isGuest: boolean;
 }) {
     const { receiptRef, saving, download, share } = useReceiptDownload({
         orderNumber: orderInfo?.orderNumber ?? '',
@@ -64,6 +69,12 @@ export function OrderReceiptScreen({
                     </div>
                 )}
 
+                {isGuest && (
+                    <p className="mt-5 rounded-2xl bg-(--brand)/8 px-4 py-3 text-sm leading-relaxed text-zinc-700 dark:bg-(--brand)/12 dark:text-zinc-200">
+                        {tr(lang, 'guestSavedNote')}
+                    </p>
+                )}
+
                 <div className="mx-auto mt-6 space-y-2.5">
                     {orderInfo && (
                         <div className="grid grid-cols-2 gap-2.5">
@@ -71,7 +82,7 @@ export function OrderReceiptScreen({
                                 type="button"
                                 onClick={download}
                                 disabled={saving}
-                                className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 py-3 text-sm font-semibold text-zinc-700 transition-colors hover:border-(--brand) hover:text-(--brand) disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200"
+                                className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 py-3 text-sm font-semibold text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                             >
                                 {saving ? (
                                     <Loader2 className="size-4 animate-spin" />
@@ -84,7 +95,7 @@ export function OrderReceiptScreen({
                                 type="button"
                                 onClick={share}
                                 disabled={saving}
-                                className="flex items-center justify-center gap-2 rounded-2xl bg-[#229ED9] py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                                className="flex items-center justify-center gap-2 rounded-2xl bg-[#229ED9] py-3 text-sm font-semibold text-white transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,#229ED9,black_12%)] hover:shadow-md active:scale-[0.98] disabled:opacity-60"
                             >
                                 <Send className="size-4" />
                                 {tr(lang, 'shareReceipt')}
@@ -94,18 +105,16 @@ export function OrderReceiptScreen({
 
                     <Link
                         href="/products"
-                        className="flex w-full items-center justify-center rounded-2xl bg-(--brand) py-3.5 text-sm font-semibold text-white shadow-lg shadow-(--brand)/25 transition-opacity hover:opacity-90"
+                        className="flex w-full items-center justify-center rounded-2xl bg-(--brand) py-3.5 text-sm font-semibold text-white shadow-lg shadow-(--brand)/25 transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,var(--brand),black_12%)] hover:shadow-md active:scale-[0.98]"
                     >
                         {tr(lang, 'continueShopping')}
                     </Link>
-                    {showMyOrders && (
-                        <Link
-                            href="/account"
-                            className="flex w-full items-center justify-center rounded-2xl border border-zinc-200 bg-white py-3.5 text-sm font-semibold text-zinc-700 transition-colors hover:border-(--brand) hover:text-(--brand) dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                        >
-                            {tr(lang, 'myOrders')}
-                        </Link>
-                    )}
+                    <Link
+                        href="/account"
+                        className="flex w-full items-center justify-center rounded-2xl border border-zinc-200 bg-white py-3.5 text-sm font-semibold text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    >
+                        {tr(lang, isGuest ? 'trackMyOrder' : 'myOrders')}
+                    </Link>
                 </div>
             </div>
         </div>

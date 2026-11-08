@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,6 +11,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import {
   ApiBody,
   ApiOperation,
@@ -122,6 +124,32 @@ export class InventoryBranchController {
       resolveBranchScope(user!, branchId),
       productVariantId,
     );
+  }
+
+  /**
+   * Live sellable stock for the storefront's cart and product page.
+   * GET /inventory-branch/live-stock?variantIds=a,b&branchId=c
+   */
+  @Get('live-stock')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get what can be bought right now, per variant' })
+  @Public()
+  @ApiQuery({ name: 'variantIds', type: String })
+  @ApiQuery({ name: 'branchId', required: false, type: String })
+  async getLiveStock(
+    @Query('variantIds') variantIds?: string,
+    @Query('branchId') branchId?: string,
+  ): Promise<{ data: { variantId: string; available: number }[] }> {
+    const ids = [...new Set((variantIds ?? '').split(',').filter(Boolean))];
+    if (ids.length === 0) return { data: [] };
+    if (
+      ids.length > 100 ||
+      !ids.every((id) => isUUID(id)) ||
+      (branchId !== undefined && !isUUID(branchId))
+    ) {
+      throw new BadRequestException('Invalid variantIds or branchId');
+    }
+    return { data: await this.service.getLiveStock(ids, branchId) };
   }
 
   /**

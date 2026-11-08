@@ -30,7 +30,12 @@ interface CartContextValue {
     subtotal: number;
     /** The most recently added item (with a nonce so repeats re-trigger UI). */
     lastAdded: { item: CartItem; nonce: number } | null;
-    addItem: (item: Omit<CartItem, 'quantity'>, qty?: number) => void;
+    /** Adds up to `maxStock` in total for this variant. */
+    addItem: (
+        item: Omit<CartItem, 'quantity'>,
+        qty?: number,
+        maxStock?: number,
+    ) => void;
     updateQty: (variantId: string, qty: number) => void;
     removeItem: (variantId: string) => void;
     clear: () => void;
@@ -83,17 +88,28 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
     }, [items, hydrated, storageKey]);
 
-    function addItem(item: Omit<CartItem, 'quantity'>, qty = 1) {
+    function addItem(
+        item: Omit<CartItem, 'quantity'>,
+        qty = 1,
+        maxStock = Infinity,
+    ) {
+        const inCart =
+            items.find((x) => x.variantId === item.variantId)?.quantity ?? 0;
+        const adding = Math.min(qty, maxStock - inCart);
+        if (adding <= 0) return;
         setItems((prev) => {
             const i = prev.findIndex((x) => x.variantId === item.variantId);
             if (i >= 0) {
                 const next = [...prev];
-                next[i] = { ...next[i], quantity: next[i].quantity + qty };
+                next[i] = { ...next[i], quantity: next[i].quantity + adding };
                 return next;
             }
-            return [...prev, { ...item, quantity: qty }];
+            return [...prev, { ...item, quantity: adding }];
         });
-        setLastAdded({ item: { ...item, quantity: qty }, nonce: Date.now() });
+        setLastAdded({
+            item: { ...item, quantity: adding },
+            nonce: Date.now(),
+        });
     }
 
     function updateQty(variantId: string, qty: number) {

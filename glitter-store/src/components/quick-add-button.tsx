@@ -51,8 +51,9 @@ export function QuickAddButton({
         e.stopPropagation();
         if (!firstInStock) return;
 
-        // Products with size/color choices must go through the picker.
-        if (hasOptions) {
+        // Products with size/color choices must go through the picker — and so
+        // does a full cart line, whose dialog explains why no more can be added.
+        if (hasOptions || cartQty >= firstInStock.quantityInStock) {
             setPickerOpen(true);
             return;
         }
@@ -73,6 +74,7 @@ export function QuickAddButton({
                 unitPrice: firstInStock.effectivePrice ?? product.price,
             },
             1,
+            firstInStock.quantityInStock,
         );
         setAdded(true);
         window.setTimeout(() => setAdded(false), 1500);

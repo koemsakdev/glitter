@@ -579,6 +579,35 @@ export class InventoryBranchService {
    * The KEY endpoint for your shop:
    * "For this Gucci bag, which branches have it? In what sizes and colors?"
    */
+  /**
+   * What a shopper can buy right now, per variant. Reserved units don't count.
+   * One branch fills an order, so without a branch this is the best single
+   * branch rather than the sum; with one (pickup) it's that branch's stock.
+   */
+  async getLiveStock(
+    variantIds: string[],
+    branchId?: string,
+  ): Promise<{ variantId: string; available: number }[]> {
+    const qb = this.inventoryRepository
+      .createQueryBuilder('inv')
+      .innerJoin('inv.branch', 'branch')
+      .select('inv.productVariantId', 'variantId')
+      .addSelect('MAX(inv.quantityAvailable)', 'available')
+      .where('inv.productVariantId IN (:...variantIds)', { variantIds })
+      .andWhere("branch.branchStatus = 'active'")
+      .groupBy('inv.productVariantId');
+    if (branchId) qb.andWhere('inv.branchId = :branchId', { branchId });
+    const rows = await qb.getRawMany<{
+      variantId: string;
+      available: string;
+    }>();
+    const stock = new Map(rows.map((r) => [r.variantId, Number(r.available)]));
+    return variantIds.map((variantId) => ({
+      variantId,
+      available: stock.get(variantId) ?? 0,
+    }));
+  }
+
   async getProductAvailability(
     productId: string,
   ): Promise<ProductAvailabilityResponse> {

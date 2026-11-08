@@ -20,6 +20,10 @@ export type OrderInfo = {
     orderNumber: string;
     date: string;
     customerName: string;
+    customerPhone?: string;
+    /** Delivery address, or the branch for a pickup order. */
+    deliveryAddress?: string;
+    pickupBranch?: string;
     subtotal: number;
     fee: number;
     discount: number;
@@ -144,8 +148,11 @@ export const ReceiptCard = forwardRef<
                     {row(tr(lang, 'orderNumber'), orderInfo.orderNumber)}
                     {row(tr(lang, 'orderTime'), orderDate)}
                     {row(tr(lang, 'customerLabel'), orderInfo.customerName)}
+                    {row(tr(lang, 'phone'), orderInfo.customerPhone)}
                     {row(tr(lang, 'paymentMethod'), orderInfo.paymentName)}
                     {row(tr(lang, 'deliveryMethod'), orderInfo.deliveryName)}
+                    {row(tr(lang, 'deliverTo'), orderInfo.deliveryAddress)}
+                    {row(tr(lang, 'pickupAt'), orderInfo.pickupBranch)}
                     {receipt && row(tr(lang, 'receiptApproval'), receipt.apv)}
                     {receipt && row(tr(lang, 'receiptTxn'), receipt.tranId)}
                     {receipt && row(tr(lang, 'receiptPayer'), receipt.payer)}

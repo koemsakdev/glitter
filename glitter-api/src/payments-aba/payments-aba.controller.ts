@@ -42,6 +42,32 @@ export class PaymentsAbaController {
     return { data: qr };
   }
 
+  /**
+   * The customer left the payment (cancelled, or the QR ran out): give the
+   * held stock back right away instead of waiting for the hold to lapse. ABA
+   * is asked first, so a payment that already went through is never undone.
+   */
+  @Public()
+  @Post('release')
+  @ApiOperation({
+    summary: 'Release the stock held by an unpaid KHQR checkout',
+  })
+  async release(
+    @Body() dto: CreateKhqrDto,
+  ): Promise<{ released: boolean; paid: boolean }> {
+    const hold = await this.orders.findOpenHold(dto.orderId);
+    if (hold === null) return { released: false, paid: false };
+    if (hold.abaTranId && (await this.aba.isEnabled())) {
+      const status = await this.aba.checkTransaction(hold.abaTranId);
+      if (status === 'APPROVED') {
+        await this.orders.confirmAbaPayment(hold.abaTranId);
+        return { released: false, paid: true };
+      }
+    }
+    await this.orders.expireHold(dto.orderId);
+    return { released: true, paid: false };
+  }
+
   @Public()
   @Post('checkout')
   @ApiOperation({

@@ -1,6 +1,10 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
+import { saveGuestOrder } from "@/lib/guest-orders";
+import { LOW_STOCK_AT } from "@/components/stock-hint";
+import { QuantityInput } from "@/components/ui/quantity-input";
+import { useLiveStock } from "@/lib/live-stock";
 import { SafeImg } from "@/components/ui/safe-img";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +16,6 @@ import {
   Check,
   Clock,
   MapPin,
-  Minus,
   ShoppingBag,
   TimerOff,
   Pencil,
@@ -275,11 +278,17 @@ export function CheckoutForm({
 
   // ABA PayWay — while ABA's own checkout modal is open, poll for payment.
   const [abaPay, setAbaPay] = useState<
-    | { mode: "ecommerce"; tranId: string; orderNumber: string }
+    | {
+        mode: "ecommerce";
+        tranId: string;
+        orderNumber: string;
+        orderId?: string;
+      }
     | {
         mode: "qr";
         tranId: string;
         orderNumber: string;
+        orderId?: string;
         qrImage: string;
         deeplink: string;
         amount: string;
@@ -293,8 +302,6 @@ export function CheckoutForm({
   const [cancelConfirm, setCancelConfirm] = useState(false);
   // Inline confirm for clearing the whole cart.
   const [clearConfirm, setClearConfirm] = useState(false);
-  // Payment bottom sheet (opened by the single Checkout button).
-  const [paySheet, setPaySheet] = useState(false);
   // Portal the fixed bottom bar to <body> so a transformed ancestor (the page
   // transition) can't trap its `position: fixed`. Client-only.
   const [mounted, setMounted] = useState(false);
@@ -469,19 +476,50 @@ export function CheckoutForm({
   }, [region]);
 
   const isPickup = method?.type === "pickup";
+  // Live stock for the cart: at the pickup branch, otherwise the branch that
+  // would ship it. A shopper must fix any shortage before paying.
+  const { stock: liveStock, refresh: refreshStock } = useLiveStock(
+    items.map((i) => i.variantId),
+    isPickup ? branchId : undefined,
+  );
+  // While this shopper's own order holds the stock (placing it / paying), the
+  // lower count isn't a shortage for them.
+  const stockOf = (variantId: string) =>
+    abaPay || submitting ? Infinity : (liveStock?.[variantId] ?? Infinity);
+  const hasStockIssue = items.some((i) => i.quantity > stockOf(i.variantId));
+  // The shopper left an unpaid KHQR checkout: give its stock back right away.
+  // (A closed tab is covered by the API, which expires the hold by itself.)
+  const releaseHold = useCallback(
+    (orderId?: string) => {
+      if (!orderId) return;
+      void fetch(`${API_URL}/api/payments/aba/release`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+        keepalive: true,
+      })
+        .catch(() => undefined)
+        .then(() => refreshStock());
+    },
+    [refreshStock],
+  );
+  const abaOrderId = abaPay?.orderId;
+  useEffect(() => {
+    if (khqrExpired) releaseHold(abaOrderId);
+  }, [khqrExpired, abaOrderId, releaseHold]);
   const needsAddress = method?.type === "delivery";
   const rule = method?.payment ?? "prepay";
   // Discount reduces whichever part it targets, so it always comes off the
   // combined total (order promos ≤ subtotal, delivery promos ≤ fee).
   const grandTotal = Math.max(0, subtotal + fee - discount);
 
-  // The delivery method's payment rule decides what's shown:
-  //   on_pickup → pay on delivery (no payment picker at all)
+  // The delivery method's payment rule decides which options are listed:
+  //   on_pickup → only cash (on delivery / at the store)
   //   prepay    → must pay online now (KHQR options)
   //   either    → choose an online option OR pay on delivery
   const payOnDeliveryOnly = rule === "on_pickup";
   const allowsNow = rule === "prepay" || rule === "either";
-  const allowsCash = rule === "either";
+  const allowsCash = rule === "either" || payOnDeliveryOnly;
 
   // Enabled payment options from the admin's list. aba_khqr + aba_ecommerce
   // both pay online via ABA; cod is pay-on-receipt.
@@ -536,20 +574,28 @@ export function CheckoutForm({
       });
     }
   }
-  if (allowsCash && cashOption) {
+  // Cash is always listed when allowed — a cash-only method still shows it as
+  // the chosen option, even if the admin hasn't added a cash payment option.
+  if (allowsCash && (cashOption || payOnDeliveryOnly)) {
+    const cashTitle = isPickup
+      ? tr(lang, "payAtStore")
+      : tr(lang, "payOnDelivery");
+    const cashDesc = isPickup
+      ? tr(lang, "payAtStoreHelp")
+      : tr(lang, "payOnDeliveryHelp");
     payMethods.push({
-      id: cashOption.id,
+      id: cashOption?.id ?? "cash",
       now: false,
       payType: "cod",
-      title:
-        pick(lang, cashOption.nameEn, cashOption.nameKm) ||
-        tr(lang, "payOnDelivery"),
-      desc:
-        pick(lang, cashOption.descEn, cashOption.descKm) ||
-        (isPickup ? tr(lang, "payAtStoreHelp") : tr(lang, "payOnDeliveryHelp")),
-      color: cashOption.color || "#16a34a",
+      title: cashOption
+        ? pick(lang, cashOption.nameEn, cashOption.nameKm) || cashTitle
+        : cashTitle,
+      desc: cashOption
+        ? pick(lang, cashOption.descEn, cashOption.descKm) || cashDesc
+        : cashDesc,
+      color: cashOption?.color || "#16a34a",
       Icon: Banknote,
-      iconUrl: fileUrl(cashOption.iconUrl),
+      iconUrl: cashOption ? fileUrl(cashOption.iconUrl) : null,
     });
   }
   const selectedPay =
@@ -579,90 +625,86 @@ export function CheckoutForm({
     }
   }
 
-  // Payment options UI — reused inline on desktop and inside the mobile sheet.
-  const payMethodsUI = payOnDeliveryOnly ? (
-    <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-      <Banknote className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-      <p className="text-sm text-zinc-700 dark:text-zinc-200">
-        {isPickup ? tr(lang, "payAtStoreHelp") : tr(lang, "payOnDeliveryHelp")}
+  // Payment options — always listed on the page, on every screen size.
+  const payMethodsUI =
+    payMethods.length === 0 ? (
+      <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300">
+        {tr(lang, "noPayMethod")}
       </p>
-    </div>
-  ) : payMethods.length === 0 ? (
-    <p className="rounded-xl bg-zinc-50 px-4 py-3 text-sm text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300">
-      {tr(lang, "noPayMethod")}
-    </p>
-  ) : (
-    <div className="space-y-3">
-    <div className="grid gap-2.5 md:grid-cols-2">
-      {payMethods.map((pm) => {
-        const active = selectedPay?.id === pm.id;
-        return (
-          <button
-            key={pm.id}
-            type="button"
-            onClick={() => setPayMethodId(pm.id)}
-            style={{
-              borderColor: active ? pm.color : `${pm.color}59`,
-              backgroundColor: active ? `${pm.color}12` : undefined,
-              boxShadow: active ? `0 0 0 1px ${pm.color}` : undefined,
-            }}
-            className="relative flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition-all hover:opacity-95"
-          >
-            <span
-              style={pm.iconUrl ? undefined : { backgroundColor: pm.color }}
-              className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
-                pm.iconUrl ? "" : "text-white"
-              }`}
-            >
-              <PayIcon iconUrl={pm.iconUrl} Icon={pm.Icon} />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span
-                title={pm.title}
-                className="truncate text-sm font-semibold leading-tight text-zinc-900 dark:text-zinc-100"
+    ) : (
+      <div className="space-y-3">
+        {/* Sized by the space it really has (the page column or the mobile sheet),
+          not the screen: side by side only when each card fits comfortably. */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2.5">
+          {payMethods.map((pm) => {
+            const active = selectedPay?.id === pm.id;
+            return (
+              <button
+                key={pm.id}
+                type="button"
+                onClick={() => setPayMethodId(pm.id)}
+                style={{
+                  borderColor: active ? pm.color : `${pm.color}59`,
+                  backgroundColor: active ? `${pm.color}12` : undefined,
+                  boxShadow: active ? `0 0 0 1px ${pm.color}` : undefined,
+                }}
+                className="relative flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition-all hover:opacity-95"
               >
-                {pm.title}
-              </span>
-              {pm.desc && (
                 <span
-                  title={pm.desc}
-                  className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400"
+                  style={pm.iconUrl ? undefined : { backgroundColor: pm.color }}
+                  className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+                    pm.iconUrl ? "" : "text-white"
+                  }`}
                 >
-                  {pm.desc}
+                  <PayIcon iconUrl={pm.iconUrl} Icon={pm.Icon} />
                 </span>
-              )}
-            </span>
-            <span
-              style={
-                active
-                  ? { backgroundColor: pm.color, borderColor: pm.color }
-                  : undefined
-              }
-              className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                active ? "" : "border-zinc-300 dark:border-zinc-600"
-              }`}
-            >
-              {active && <Check className="size-3.5 text-white" />}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-    {isManual && selectedPay && (
-      <ManualQrPanel
-        lang={lang}
-        option={selectedPay}
-        amount={grandTotal}
-        proofUrl={proofUrl}
-        uploading={proofUploading}
-        onUpload={uploadReceipt}
-        onClearProof={() => setProofUrl("")}
-        txRef={txRef}
-        onTxRef={setTxRef}
-      />
-    )}
-    </div>
-  );
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span
+                    title={pm.title}
+                    className="truncate text-sm font-semibold leading-tight text-zinc-900 dark:text-zinc-100"
+                  >
+                    {pm.title}
+                  </span>
+                  {pm.desc && (
+                    <span
+                      title={pm.desc}
+                      className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400"
+                    >
+                      {pm.desc}
+                    </span>
+                  )}
+                </span>
+                <span
+                  style={
+                    active
+                      ? { backgroundColor: pm.color, borderColor: pm.color }
+                      : undefined
+                  }
+                  className={`flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                    active ? "" : "border-zinc-300 dark:border-zinc-600"
+                  }`}
+                >
+                  {active && <Check className="size-3.5 text-white" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {isManual && selectedPay && (
+          <ManualQrPanel
+            lang={lang}
+            option={selectedPay}
+            amount={grandTotal}
+            proofUrl={proofUrl}
+            uploading={proofUploading}
+            onUpload={uploadReceipt}
+            onClearProof={() => setProofUrl("")}
+            txRef={txRef}
+            onTxRef={setTxRef}
+          />
+        )}
+      </div>
+    );
 
   if (!hydrated) {
     return <div className="mx-auto max-w-6xl px-4 py-16" />;
@@ -678,7 +720,7 @@ export function CheckoutForm({
         brandName={brandName}
         logoUrl={logoUrl}
         telegramUrl={telegramUrl}
-        showMyOrders={!!user}
+        isGuest={!user}
       />
     );
   }
@@ -707,7 +749,7 @@ export function CheckoutForm({
           </p>
           <Link
             href="/products"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-(--brand) px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-(--brand)/25 transition-all hover:opacity-90 active:scale-95"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-(--brand) px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-(--brand)/25 transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,var(--brand),black_12%)] hover:shadow-md active:scale-95"
           >
             <ShoppingBag className="size-4" />
             {tr(lang, "continueShopping")}
@@ -728,29 +770,20 @@ export function CheckoutForm({
   }
 
   function validateCheckout(): string | null {
+    if (hasStockIssue) return tr(lang, "stockChangedBody");
     if (!name.trim()) return tr(lang, "nameRequired");
     if (!phone.trim()) return tr(lang, "phoneRequired");
     if (needsAddress && !address.trim()) return tr(lang, "addressRequired");
     if (isPickup && !branchId) return tr(lang, "branchRequired");
-    if (!payOnDeliveryOnly && payMethods.length === 0)
-      return tr(lang, "noPayMethod");
-    if (!payOnDeliveryOnly && isManual) {
+    if (payMethods.length === 0) return tr(lang, "noPayMethod");
+    if (isManual) {
       if (!proofUrl) return tr(lang, "mqProofRequired");
     }
     return null;
   }
 
-  // Mobile: validate, then open the payment bottom sheet.
-  function handleCheckout(e?: React.FormEvent) {
-    e?.preventDefault();
-    setError("");
-    const err = validateCheckout();
-    if (err) return setError(err);
-    setPaySheet(true);
-  }
-
-  // Desktop: payment is chosen inline, so place the order directly.
-  function handleDesktopPay() {
+  // Payment is chosen on the page, so the button places the order directly.
+  function handlePay() {
     setError("");
     const err = validateCheckout();
     if (err) return setError(err);
@@ -810,7 +843,9 @@ export function CheckoutForm({
             body,
           });
       if (!res.ok) {
-        // Surface the API's reason (e.g. '"X" is out of stock') to the shopper.
+        // Surface the API's reason (e.g. '"X" is out of stock') to the shopper,
+        // and refresh stock so the cart shows what to change.
+        void refreshStock();
         const e = (await res.json().catch(() => ({}))) as {
           message?: string | string[];
         };
@@ -821,6 +856,11 @@ export function CheckoutForm({
         await res.json();
       const orderId = json.data?.id ?? "";
       const orderNumber = json.data?.orderNumber ?? orderId;
+      // No account: remember it on this device so the shopper can follow it
+      // from the account page. (An unpaid KHQR checkout only shows once paid.)
+      if (!user && json.data?.orderNumber) {
+        saveGuestOrder({ orderNumber, phone: phone.trim(), id: orderId });
+      }
 
       // Snapshot the order so the success screen has data even after the cart
       // is cleared (and for COD, which has no ABA receipt).
@@ -828,6 +868,16 @@ export function CheckoutForm({
         orderNumber,
         date: new Date().toISOString(),
         customerName: name.trim(),
+        customerPhone: phone.trim(),
+        deliveryAddress: needsAddress ? address.trim() : undefined,
+        pickupBranch:
+          isPickup && selectedBranch
+            ? pick(
+                lang,
+                selectedBranch.branchNameEn,
+                selectedBranch.branchNameKm,
+              )
+            : undefined,
         subtotal,
         fee,
         discount,
@@ -835,10 +885,10 @@ export function CheckoutForm({
         paymentName: isManual
           ? (selectedPay?.title ?? "")
           : usesKhqr
-          ? (selectedPay?.title ?? "ABA KHQR")
-          : isPickup
-            ? tr(lang, "payAtStore")
-            : tr(lang, "payOnDelivery"),
+            ? (selectedPay?.title ?? "ABA KHQR")
+            : isPickup
+              ? tr(lang, "payAtStore")
+              : tr(lang, "payOnDelivery"),
         deliveryName:
           pick(lang, method?.nameEn ?? "", method?.nameKm ?? "") || methodId,
         payNow: usesKhqr,
@@ -884,11 +934,11 @@ export function CheckoutForm({
           await waitForAba();
           // The bridge script may fail to load (network / blocker).
           if (!openAbaCheckout(qd.data.actionUrl, qd.data.fields)) return false;
-          setPaySheet(false);
           setAbaPay({
             mode: "ecommerce",
             tranId: qd.data.fields.tran_id,
             orderNumber,
+            orderId,
           });
           return true;
         };
@@ -918,7 +968,6 @@ export function CheckoutForm({
             qd.data.expiresAt ??
             new Date(Date.now() + 5 * 60_000).toISOString();
           setCancelConfirm(false);
-          setPaySheet(false);
           setKhqrLeft(
             Math.max(
               1,
@@ -929,6 +978,7 @@ export function CheckoutForm({
             mode: "qr",
             tranId: qd.data.tranId,
             orderNumber,
+            orderId,
             qrImage: qd.data.qrImage,
             deeplink: qd.data.deeplink ?? "",
             amount: qd.data.amount ?? "",
@@ -943,13 +993,12 @@ export function CheckoutForm({
         if (await startQrDialog()) return;
 
         // Payment couldn't be started — this is a pay-first order, so it
-        // is NOT placed. Keep the cart, show an error, and let the unpaid
-        // order auto-expire and release its reserved stock.
+        // is NOT placed. Keep the cart, show an error, and release its stock.
+        releaseHold(orderId);
         setError(tr(lang, "abaPayFailed"));
         return;
       }
 
-      setPaySheet(false);
       clear();
       setPlaced(orderNumber);
     } catch (err) {
@@ -1007,92 +1056,114 @@ export function CheckoutForm({
         {items.map((item) => {
           const img = fileUrl(item.image);
           const name = pick(lang, item.nameEn, item.nameKm);
+          const left = stockOf(item.variantId);
           return (
-            <li
-              key={item.variantId}
-              className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
-            >
-              <Link
-                href={`/products/${item.slug}`}
-                className="size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 ring-1 ring-zinc-100 dark:bg-zinc-800 dark:ring-zinc-700"
-              >
-                {img && (
-                  <SafeImg
-                    src={img}
-                    alt={name}
-                    className="size-full object-cover transition-transform hover:scale-105"
-                  />
-                )}
-              </Link>
-              <div className="min-w-0 flex-1">
+            <li key={item.variantId} className="py-4 first:pt-0 last:pb-0">
+              <div className="flex gap-3">
                 <Link
                   href={`/products/${item.slug}`}
-                  className="line-clamp-1 text-sm font-semibold text-zinc-900 transition-colors hover:text-(--brand) dark:text-zinc-100"
+                  className="size-20 shrink-0 overflow-hidden rounded-2xl bg-zinc-100 ring-1 ring-zinc-200/70 dark:bg-zinc-800 dark:ring-zinc-700"
                 >
-                  {name}
-                </Link>
-                {item.variantLabel && (
-                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                    {item.colorHex && (
-                      <span
-                        className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10"
-                        style={{ backgroundColor: item.colorHex }}
-                      />
-                    )}
-                    {cleanVariantLabel(item.variantLabel)}
-                  </p>
-                )}
-                <p className="mt-1 flex items-baseline gap-1.5">
-                  <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
-                    {formatPrice(item.unitPrice * item.quantity)}
-                  </span>
-                  {item.quantity > 1 && (
-                    <span className="text-[11px] text-zinc-400">
-                      {formatPrice(item.unitPrice)} × {item.quantity}
-                    </span>
+                  {img && (
+                    <SafeImg
+                      src={img}
+                      alt={name}
+                      className="size-full object-cover transition-transform hover:scale-105"
+                    />
                   )}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => removeItem(item.variantId)}
-                  aria-label={tr(lang, "remove")}
-                  className="rounded-lg p-1 text-zinc-300 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
-                >
-                  <Trash2 className="size-4" />
-                </button>
-                <div className="flex items-center rounded-full border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-                  <button
-                    type="button"
-                    aria-label="-"
-                    onClick={() => updateQty(item.variantId, item.quantity - 1)}
-                    className="flex size-7 items-center justify-center text-zinc-500 hover:text-(--brand) dark:text-zinc-300"
-                  >
-                    <Minus className="size-3.5" />
-                  </button>
-                  <span className="w-6 text-center text-sm font-semibold tabular-nums">
-                    {item.quantity}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="+"
-                    onClick={() => updateQty(item.variantId, item.quantity + 1)}
-                    className="flex size-7 items-center justify-center text-zinc-500 hover:text-(--brand) dark:text-zinc-300"
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
+                </Link>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start gap-2">
+                    <Link
+                      href={`/products/${item.slug}`}
+                      className="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-zinc-900 transition-colors hover:text-(--brand) dark:text-zinc-100"
+                    >
+                      {name}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.variantId)}
+                      aria-label={tr(lang, "remove")}
+                      title={tr(lang, "remove")}
+                      className="-mr-1 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                  {(item.variantLabel ||
+                    (left <= LOW_STOCK_AT && left >= item.quantity)) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {item.variantLabel && (
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                          {item.colorHex && (
+                            <span
+                              className="size-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+                              style={{ backgroundColor: item.colorHex }}
+                            />
+                          )}
+                          {cleanVariantLabel(item.variantLabel)}
+                        </span>
+                      )}
+                      {left <= LOW_STOCK_AT && left >= item.quantity && (
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
+                          <span className="size-1.5 rounded-full bg-amber-500" />
+                          {tr(lang, "stockLowNote").replace(
+                            "{n}",
+                            String(left),
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+                    <div className="min-w-0">
+                      <p className="text-base font-extrabold leading-tight text-zinc-900 dark:text-zinc-100">
+                        {formatPrice(item.unitPrice * item.quantity)}
+                      </p>
+                      {item.quantity > 1 && (
+                        <p className="text-[11px] text-zinc-400">
+                          {formatPrice(item.unitPrice)} × {item.quantity}
+                        </p>
+                      )}
+                    </div>
+                    <QuantityInput
+                      value={item.quantity}
+                      max={left}
+                      onChange={(q) => updateQty(item.variantId, q)}
+                      lang={lang}
+                      size="sm"
+                      removable
+                    />
+                  </div>
                 </div>
               </div>
+              {left < item.quantity ? (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-red-50 px-3 py-2 dark:bg-red-500/10">
+                  <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                    {left <= 0
+                      ? tr(lang, "stockSoldOutLine")
+                      : tr(lang, "stockOnlyLeft").replace("{n}", String(left))}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => updateQty(item.variantId, left)}
+                    className="shrink-0 text-xs font-semibold text-red-600 underline-offset-2 hover:underline dark:text-red-400"
+                  >
+                    {left <= 0
+                      ? tr(lang, "remove")
+                      : tr(lang, "stockChangeTo").replace("{n}", String(left))}
+                  </button>
+                </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
       <Link
         href="/products"
-        className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:text-(--brand) dark:text-zinc-400"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 py-2.5 text-sm font-semibold text-zinc-600 transition-colors hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
       >
-        <Plus className="size-3.5" />
+        <Plus className="size-4" />
         {tr(lang, "continueShopping")}
       </Link>
     </>
@@ -1106,7 +1177,7 @@ export function CheckoutForm({
     Boolean(name.trim()) &&
     Boolean(phone.trim()) &&
     (!needsAddress || Boolean(address.trim()));
-  const payDone = payOnDeliveryOnly || Boolean(selectedPay);
+  const payDone = Boolean(selectedPay);
   const steps = [
     { label: tr(lang, "coStepPay"), done: payDone },
     { label: tr(lang, "coStepDelivery"), done: regionDone && methodDone },
@@ -1116,7 +1187,7 @@ export function CheckoutForm({
 
   return (
     <div className="min-h-screen">
-      <div className="mx-auto max-w-6xl px-4 pb-28 pt-0 md:pb-12 md:pt-8">
+      <div className="mx-auto max-w-6xl px-4 pb-28 pt-0 md:pt-8 lg:pb-12">
         {/* App-style header bar: back (left) · title (centre) · clear-all
                 (right). Sticks to the top on mobile so it stays in view. */}
         <div className="relative mb-6 flex items-center justify-between gap-2 max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-4 max-md:border-b max-md:border-zinc-200/60 max-md:bg-white/85 max-md:px-4 max-md:pb-3 max-md:pt-[calc(env(safe-area-inset-top)+0.85rem)] max-md:backdrop-blur-lg dark:max-md:border-zinc-800/60 dark:max-md:bg-zinc-950/85">
@@ -1213,18 +1284,15 @@ export function CheckoutForm({
               </Section>
             </div>
 
-            {/* 1 — Payment (first). Desktop/tablet only: on phones it's chosen in the
-                bottom sheet opened by the Checkout button. */}
-            <div className="hidden md:block">
-              <Section
-                step={1}
-                title={tr(lang, "payment")}
-                description={tr(lang, "coPayHint")}
-                done={payDone}
-              >
-                {payMethodsUI}
-              </Section>
-            </div>
+            {/* 1 — Payment (first), on every screen size. */}
+            <Section
+              step={1}
+              title={tr(lang, "payment")}
+              description={tr(lang, "coPayHint")}
+              done={payDone}
+            >
+              {payMethodsUI}
+            </Section>
 
             {/* 2 — Delivery: region (where) + method (how) */}
             <Section
@@ -1241,7 +1309,8 @@ export function CheckoutForm({
                 aria-label={tr(lang, "shippingRegion")}
                 className={cn(
                   "grid gap-2 rounded-2xl bg-zinc-100/80 p-1.5 dark:bg-zinc-800/60",
-                  regions.length >= 3 ? "sm:grid-cols-3" : "grid-cols-2",
+                  // Side by side only while each name fits; stacks on narrow phones.
+                  "grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]",
                 )}
               >
                 {regions.map((r) => {
@@ -1580,7 +1649,6 @@ export function CheckoutForm({
                 />
               </div>
             </Section>
-
           </div>
 
           {/* Summary */}
@@ -1720,13 +1788,19 @@ export function CheckoutForm({
                   </p>
                 )}
 
+                {hasStockIssue && !error && (
+                  <p className="mt-3 hidden text-center text-xs font-medium text-red-600 lg:block dark:text-red-400">
+                    {tr(lang, "stockChangedBody")}
+                  </p>
+                )}
+
                 {/* Desktop CTA — payment is inline above, so place the
                             order directly (mobile uses the sheet via the dock). */}
                 <button
                   type="button"
-                  onClick={handleDesktopPay}
-                  disabled={submitting}
-                  className="group mt-5 hidden w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-(--brand) px-5 py-4 text-sm font-bold text-white shadow-lg shadow-(--brand)/30 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-(--brand)/35 active:translate-y-0 active:scale-[0.99] disabled:translate-y-0 disabled:opacity-60 md:flex"
+                  onClick={handlePay}
+                  disabled={submitting || hasStockIssue}
+                  className="group mt-5 hidden w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-(--brand) px-5 py-4 text-sm font-bold text-white shadow-lg shadow-(--brand)/30 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-(--brand)/35 active:translate-y-0 active:scale-[0.99] disabled:translate-y-0 disabled:opacity-60 lg:flex"
                 >
                   {submitting ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -1769,29 +1843,38 @@ export function CheckoutForm({
                 transition transform can't break its fixed position. */}
         {mounted &&
           createPortal(
-            <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2 md:hidden">
-              {error && (
-                <div className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-600 shadow-sm dark:bg-red-950/70 dark:text-red-400">
-                  {error}
+            <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] pt-2 lg:hidden">
+              <div className="mx-auto max-w-2xl">
+                {error && (
+                  <div className="mb-2 rounded-xl bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-600 shadow-sm dark:bg-red-950/70 dark:text-red-400">
+                    {error}
+                  </div>
+                )}
+                <div className="flex items-center gap-3 rounded-[1.4rem] border border-zinc-200/70 bg-white/95 p-2 pl-4 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.25)] backdrop-blur-xl dark:border-zinc-700/60 dark:bg-zinc-900/95">
+                  <div className="min-w-0 shrink-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      {tr(lang, "total")}
+                    </p>
+                    <p className="text-lg font-extrabold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+                      {formatPrice(grandTotal)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handlePay}
+                    disabled={submitting || hasStockIssue}
+                    className="ml-auto flex items-center gap-2 rounded-2xl bg-(--brand) px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-(--brand)/35 transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,var(--brand),black_12%)] hover:shadow-md active:scale-95 disabled:opacity-60"
+                  >
+                    {submitting ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <ShoppingBag className="size-4" strokeWidth={2.5} />
+                    )}
+                    {submitting
+                      ? tr(lang, "placingOrder")
+                      : tr(lang, "placeOrder")}
+                  </button>
                 </div>
-              )}
-              <div className="flex items-center gap-3 rounded-[1.4rem] border border-zinc-200/70 bg-white/95 p-2 pl-4 shadow-[0_10px_40px_-8px_rgba(0,0,0,0.25)] backdrop-blur-xl dark:border-zinc-700/60 dark:bg-zinc-900/95">
-                <div className="min-w-0 shrink-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    {tr(lang, "total")}
-                  </p>
-                  <p className="text-lg font-extrabold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
-                    {formatPrice(grandTotal)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleCheckout()}
-                  className="ml-auto flex items-center gap-2 rounded-2xl bg-(--brand) px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-(--brand)/35 transition-all hover:opacity-90 active:scale-95"
-                >
-                  <ShoppingBag className="size-4" strokeWidth={2.5} />
-                  {tr(lang, "checkout")}
-                </button>
               </div>
             </div>,
             document.body,
@@ -1809,57 +1892,6 @@ export function CheckoutForm({
               void loadAddresses(saved.id);
             }}
           />
-        )}
-
-        {/* Payment bottom sheet — opened by the single Checkout button. */}
-        {paySheet && (
-          <ResponsiveModal
-            open
-            onOpenChange={(o) => !o && !submitting && setPaySheet(false)}
-            title={tr(lang, "choosePayment")}
-            className="sm:max-w-md"
-          >
-            <div className="flex max-h-[85vh] flex-col">
-              <div className="px-5 pb-3 pt-4">
-                <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                  {tr(lang, "choosePayment")}
-                </h2>
-              </div>
-
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-                {payMethodsUI}
-              </div>
-
-              <div className="border-t border-zinc-100 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
-                {error && (
-                  <p className="mb-2 text-sm font-medium text-red-600 dark:text-red-400">
-                    {error}
-                  </p>
-                )}
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                    {tr(lang, "total")}
-                  </span>
-                  <span className="text-xl font-extrabold text-(--brand)">
-                    {formatPrice(grandTotal)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={placeOrder}
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-(--brand) px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-(--brand)/30 transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-60"
-                >
-                  {submitting ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <ShoppingBag className="size-4" />
-                  )}
-                  {submitting ? tr(lang, "placingOrder") : tr(lang, "pay")}
-                </button>
-              </div>
-            </div>
-          </ResponsiveModal>
         )}
 
         {/* ABA E-Commerce renders its own hosted checkout modal (JS bridge).
@@ -1956,6 +1988,9 @@ export function CheckoutForm({
                     </span>
                     {tr(lang, "abaWaiting")}
                   </div>
+                  <p className="mt-2 text-xs text-zinc-400">
+                    {tr(lang, "stockHeldNote")}
+                  </p>
                 </div>
               )}
 
@@ -1965,7 +2000,7 @@ export function CheckoutForm({
                   <button
                     type="button"
                     onClick={() => setAbaPay(null)}
-                    className="w-full rounded-xl bg-[#015f7a] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    className="w-full rounded-xl bg-[#015f7a] py-2.5 text-sm font-semibold text-white transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,#015f7a,black_12%)] hover:shadow-md active:scale-[0.98]"
                   >
                     {tr(lang, "khqrMakeAnother")}
                   </button>
@@ -2006,7 +2041,7 @@ export function CheckoutForm({
                 <button
                   type="button"
                   onClick={() => setCancelConfirm(false)}
-                  className="rounded-xl bg-[#015f7a] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  className="rounded-xl bg-[#015f7a] py-2.5 text-sm font-semibold text-white transition-[background-color,box-shadow,transform] hover:bg-[color-mix(in_oklab,#015f7a,black_12%)] hover:shadow-md active:scale-[0.98]"
                 >
                   {tr(lang, "khqrKeepPaying")}
                 </button>
@@ -2014,6 +2049,7 @@ export function CheckoutForm({
                   type="button"
                   onClick={() => {
                     setCancelConfirm(false);
+                    releaseHold(abaPay.orderId);
                     setAbaPay(null);
                   }}
                   className="rounded-xl border border-red-200 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 dark:border-red-500/30 dark:text-red-400 dark:hover:bg-red-500/10"
