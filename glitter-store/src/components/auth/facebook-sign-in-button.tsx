@@ -1,7 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import FacebookLogin, {
     isFacebookApp,
 } from '@greatsumini/react-facebook-login';
@@ -11,8 +16,15 @@ import {
     authSocialBtnCls,
     authSocialCompactBtnCls,
 } from '@/components/auth/auth-shell';
-import { SignInOverlay } from '@/components/auth/sign-in-overlay';
+import {
+    SignInOverlay,
+    type SignInPhase,
+} from '@/components/auth/sign-in-overlay';
 import { useAuth } from '@/lib/auth';
+import {
+    startFacebookRedirect,
+    takeFacebookReturn,
+} from '@/lib/facebook-redirect';
 import { useLang } from '@/lib/lang-context';
 import { tr, type Lang } from '@/lib/locale';
 
@@ -30,10 +42,14 @@ type Props = {
 };
 
 const noop = () => () => {};
+/** Phones/tablets and Facebook's in-app browser: popups work badly there. */
+const prefersRedirect = () =>
+    isFacebookApp() || matchMedia('(pointer: coarse)').matches;
 
 /**
- * "Continue with Facebook": our own button (matches the Google one), opening
- * Facebook's login popup through @greatsumini/react-facebook-login.
+ * "Continue with Facebook": our own button (matches the Google one). On a
+ * computer it opens Facebook's login popup (@greatsumini/react-facebook-login);
+ * on a phone the whole page goes to Facebook and comes back signed in.
  */
 export function FacebookSignInButton({
     lang: initialLang,
@@ -46,17 +62,9 @@ export function FacebookSignInButton({
     const router = useRouter();
     const { loginWithFacebook, linkProvider } = useAuth();
     const [busy, setBusy] = useState(false);
-    const [signedIn, setSignedIn] = useState(false);
+    const [phase, setPhase] = useState<SignInPhase>('idle');
     const [error, setError] = useState('');
-    // Facebook's in-app browser (Messenger links) can't open popups, so the
-    // library redirects there instead.
-    const inFacebookApp = useSyncExternalStore(
-        noop,
-        isFacebookApp,
-        () => false,
-    );
-
-    if (!APP_ID) return null;
+    const redirect = useSyncExternalStore(noop, prefersRedirect, () => false);
 
     function fail(message: string) {
         setBusy(false);
@@ -64,30 +72,45 @@ export function FacebookSignInButton({
         onError?.(message);
     }
 
-    async function finish(accessToken: string) {
+    async function finish(accessToken: string, goTo = returnTo) {
         try {
             if (mode === 'link') {
                 await linkProvider('facebook', { accessToken });
                 setBusy(false);
                 return;
             }
+            setPhase('signing');
             await loginWithFacebook(accessToken);
-            setSignedIn(true);
-            router.replace(returnTo);
+            setPhase('done');
+            router.replace(goTo);
         } catch (e) {
+            setPhase('idle');
             fail(e instanceof Error ? e.message : tr(lang, 'facebookFailed'));
         }
     }
+
+    // Back from Facebook's login page (phone redirect flow): finish signing in.
+    const onReturn = useEffectEvent((accessToken: string, goTo: string) => {
+        void finish(accessToken, goTo);
+    });
+    useEffect(() => {
+        if (mode !== 'login') return;
+        const back = takeFacebookReturn();
+        if (back && 'accessToken' in back)
+            queueMicrotask(() => onReturn(back.accessToken, back.returnTo));
+    }, [mode]);
+
+    if (!APP_ID) return null;
+    const appId = APP_ID;
 
     const icon = compact ? 'size-4' : 'size-5';
     return (
         <div className={compact ? 'inline-flex flex-col' : 'w-full'}>
             <FacebookLogin
-                appId={APP_ID}
+                appId={appId}
                 language={lang === 'km' ? 'km_KH' : 'en_US'}
                 scope="public_profile,email"
                 initParams={{ version: 'v21.0' }}
-                useRedirect={inFacebookApp}
                 onSuccess={({ accessToken }) => void finish(accessToken)}
                 onFail={({ status }) =>
                     // Closing the popup isn't an error, just let them retry.
@@ -102,7 +125,11 @@ export function FacebookSignInButton({
                         onClick={() => {
                             setError('');
                             setBusy(true);
-                            onClick?.();
+                            // Connecting from the account page stays a popup:
+                            // only the login/register pages are redirect URIs.
+                            if (redirect && mode === 'login')
+                                startFacebookRedirect(appId, returnTo);
+                            else onClick?.();
                         }}
                         className={
                             compact ? authSocialCompactBtnCls : authSocialBtnCls
@@ -136,7 +163,7 @@ export function FacebookSignInButton({
                     {error}
                 </p>
             )}
-            <SignInOverlay lang={lang} phase={signedIn ? 'done' : 'idle'} />
+            <SignInOverlay lang={lang} phase={phase} />
         </div>
     );
 }

@@ -19,6 +19,8 @@ export function SocialAuth({
     returnTo?: string;
 }) {
     if (!HAS_GOOGLE && !HAS_FACEBOOK) return null;
+    // No specific page to return to (e.g. from the wishlist)? Go home.
+    const dest = !returnTo || returnTo === '/account' ? '/' : returnTo;
 
     return (
         <div className="mt-6 space-y-4">
@@ -34,12 +36,12 @@ export function SocialAuth({
                 <GoogleSignInButton
                     lang={lang}
                     onError={onError}
-                    returnTo={returnTo}
+                    returnTo={dest}
                 />
                 <FacebookSignInButton
                     lang={lang}
                     onError={onError}
-                    returnTo={returnTo}
+                    returnTo={dest}
                 />
             </div>
         </div>
