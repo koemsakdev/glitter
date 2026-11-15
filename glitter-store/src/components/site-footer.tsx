@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
     ArrowUp,
     Banknote,
@@ -62,6 +63,12 @@ function contactHref(id: string, value: string): string | undefined {
     return undefined;
 }
 
+/** Pages that show only the sign-in form, without the footer. */
+const AUTH_PAGES = new Set([
+    '/account/login',
+    '/account/register',
+]);
+
 export function SiteFooter({
     config,
     lang: initialLang,
@@ -72,6 +79,7 @@ export function SiteFooter({
     menu?: unknown;
 }) {
     const { lang } = useLang(initialLang);
+    const pathname = usePathname();
     const shopName =
         pick(lang, config.brandNameEn, config.brandNameKm) || 'Glitter';
     const tagline = pick(lang, config.taglineEn, config.taglineKm);
@@ -131,6 +139,9 @@ export function SiteFooter({
               ]
             : []),
     ];
+
+    // The sign-in pages stay focused on the form (no long footer to scroll).
+    if (AUTH_PAGES.has(pathname)) return null;
 
     return (
         <footer className="border-t border-zinc-200/80 bg-zinc-50/60 md:bg-linear-to-b md:from-zinc-50 md:to-white dark:border-zinc-800 dark:bg-zinc-950 md:dark:from-zinc-950 md:dark:to-zinc-950">

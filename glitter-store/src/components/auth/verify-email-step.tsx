@@ -3,10 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { KeyRound, Loader2 } from 'lucide-react';
-import {
-    authInputCls,
-    authPrimaryBtnCls,
-} from '@/components/auth/auth-shell';
+import { authInputCls, authPrimaryBtnCls } from '@/components/auth/auth-shell';
 import { useAuth } from '@/lib/auth';
 import { tr, type Lang } from '@/lib/locale';
 
@@ -22,12 +19,15 @@ export function VerifyEmailStep({
     email,
     onBack,
     initialError = '',
+    next = '/account',
 }: {
     lang: Lang;
     email: string;
     onBack: () => void;
     /** e.g. the code couldn't be emailed at sign-up — shown until resend. */
     initialError?: string;
+    /** Where to go once verified (a same-site path). */
+    next?: string;
 }) {
     const router = useRouter();
     const { confirmEmail, resendEmailCode } = useAuth();
@@ -55,7 +55,7 @@ export function VerifyEmailStep({
         setSubmitting(true);
         try {
             await confirmEmail(email, code);
-            router.push('/account');
+            router.push(next);
         } catch (err) {
             setError(
                 err instanceof Error ? err.message : tr(lang, 'codeIncorrect'),

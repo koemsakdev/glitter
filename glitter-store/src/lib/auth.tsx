@@ -1,5 +1,6 @@
 'use client';
 
+import { googleLogout } from '@react-oauth/google';
 import {
     createContext,
     useCallback,
@@ -61,11 +62,14 @@ interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean;
     login: (email: string, password: string) => Promise<void>;
-    loginWithGoogle: (idToken: string) => Promise<void>;
+    /** Signs in with a Google access token (from the Google popup). */
+    loginWithGoogle: (accessToken: string) => Promise<void>;
+    /** Signs in with a Facebook access token (from the Facebook popup). */
+    loginWithFacebook: (accessToken: string) => Promise<void>;
     loginWithTelegram: (payload: TelegramAuthData) => Promise<void>;
     /** Link an OAuth provider to the CURRENT account (Connect flow). */
     linkProvider: (
-        provider: 'google' | 'telegram',
+        provider: 'google' | 'facebook' | 'telegram',
         body: Record<string, unknown>,
     ) => Promise<void>;
     /** Creates the account and emails a code; resolves with that email. */
@@ -87,7 +91,8 @@ function saveTokens(tokens: {
     accessToken?: string | null;
     refreshToken?: string | null;
 }) {
-    if (tokens.accessToken) localStorage.setItem(ACCESS_KEY, tokens.accessToken);
+    if (tokens.accessToken)
+        localStorage.setItem(ACCESS_KEY, tokens.accessToken);
     if (tokens.refreshToken)
         localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
 }
@@ -187,7 +192,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const reached = await loadUser();
             if (cancelled) return;
             if (!reached && tries < 4) {
-                timer = setTimeout(() => void attempt(tries + 1), 2000 * (tries + 1));
+                timer = setTimeout(
+                    () => void attempt(tries + 1),
+                    2000 * (tries + 1),
+                );
                 return;
             }
             setLoading(false);
@@ -199,48 +207,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
     }, [loadUser]);
 
-    const login = useCallback(
-        async (email: string, password: string) => {
-            const res = await fetch(`${API_URL}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password }),
-            });
-            if (!res.ok) {
-                const e = (await res.json().catch(() => ({}))) as {
-                    message?: string;
-                    code?: string;
-                    email?: string;
-                };
-                if (e.code === 'EMAIL_NOT_VERIFIED') {
-                    throw new EmailNotVerifiedError(
-                        e.message || 'Please verify your email',
-                        e.email || email,
-                    );
-                }
-                throw new Error(e.message || 'Login failed');
-            }
-            const data = (await res.json()) as {
-                user: AuthUser;
-                tokens: { accessToken: string; refreshToken: string };
-            };
-            saveTokens(data.tokens);
-            setUser(data.user);
-        },
-        [],
-    );
-
-    const loginWithGoogle = useCallback(async (idToken: string) => {
-        const res = await fetch(`${API_URL}/api/auth/google`, {
+    const login = useCallback(async (email: string, password: string) => {
+        const res = await fetch(`${API_URL}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ idToken }),
+            body: JSON.stringify({ email, password }),
         });
         if (!res.ok) {
             const e = (await res.json().catch(() => ({}))) as {
                 message?: string;
+                code?: string;
+                email?: string;
             };
-            throw new Error(e.message || 'Google sign-in failed');
+            if (e.code === 'EMAIL_NOT_VERIFIED') {
+                throw new EmailNotVerifiedError(
+                    e.message || 'Please verify your email',
+                    e.email || email,
+                );
+            }
+            throw new Error(e.message || 'Login failed');
         }
         const data = (await res.json()) as {
             user: AuthUser;
@@ -250,18 +235,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
     }, []);
 
-    const loginWithTelegram = useCallback(
-        async (payload: TelegramAuthData) => {
-            const res = await fetch(`${API_URL}/api/auth/telegram`, {
+    /** Exchange a Google/Facebook access token for our session. */
+    const loginWithOAuth = useCallback(
+        async (provider: 'google' | 'facebook', accessToken: string) => {
+            const res = await fetch(`${API_URL}/api/auth/${provider}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
+                body: JSON.stringify({ accessToken }),
             });
             if (!res.ok) {
                 const e = (await res.json().catch(() => ({}))) as {
                     message?: string;
                 };
-                throw new Error(e.message || 'Telegram sign-in failed');
+                throw new Error(e.message || 'Sign-in failed');
             }
             const data = (await res.json()) as {
                 user: AuthUser;
@@ -272,6 +258,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         [],
     );
+    const loginWithGoogle = useCallback(
+        (accessToken: string) => loginWithOAuth('google', accessToken),
+        [loginWithOAuth],
+    );
+    const loginWithFacebook = useCallback(
+        (accessToken: string) => loginWithOAuth('facebook', accessToken),
+        [loginWithOAuth],
+    );
+
+    const loginWithTelegram = useCallback(async (payload: TelegramAuthData) => {
+        const res = await fetch(`${API_URL}/api/auth/telegram`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+            const e = (await res.json().catch(() => ({}))) as {
+                message?: string;
+            };
+            throw new Error(e.message || 'Telegram sign-in failed');
+        }
+        const data = (await res.json()) as {
+            user: AuthUser;
+            tokens: { accessToken: string; refreshToken: string };
+        };
+        saveTokens(data.tokens);
+        setUser(data.user);
+    }, []);
 
     const register = useCallback(async (values: RegisterValues) => {
         const res = await fetch(`${API_URL}/api/auth/register`, {
@@ -333,7 +347,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const linkProvider = useCallback(
         async (
-            provider: 'google' | 'telegram',
+            provider: 'google' | 'facebook' | 'telegram',
             body: Record<string, unknown>,
         ) => {
             const res = await authFetch(`/api/auth/${provider}/link`, {
@@ -357,16 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
             // ignore — clear locally regardless
         }
-        if (typeof window !== 'undefined') {
-            const g = (window as unknown as {
-                google?: {
-                    accounts?: {
-                        id?: { disableAutoSelect?: () => void };
-                    };
-                };
-            }).google;
-            g?.accounts?.id?.disableAutoSelect?.();
-        }
+        googleLogout();
         clearTokens();
         setUser(null);
     }, [authFetch]);
@@ -378,6 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 loading,
                 login,
                 loginWithGoogle,
+                loginWithFacebook,
                 loginWithTelegram,
                 linkProvider,
                 register,

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { UserAvatar } from '@/components/user-avatar';
 import { BackLink } from '@/components/ui/back-link';
+import { FacebookSignInButton } from '@/components/auth/facebook-sign-in-button';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { ProfileEditSheet } from '@/components/auth/profile-edit-sheet';
 import { AddressForm } from '@/components/checkout/address-form';
@@ -51,6 +52,7 @@ import type { Address } from '@/lib/types';
 import { onLiveChange } from '@/lib/realtime';
 
 const HAS_GOOGLE = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
+const HAS_FACEBOOK = Boolean(process.env.NEXT_PUBLIC_FACEBOOK_APP_ID);
 
 interface OrderRow {
     id: string;
@@ -172,18 +174,20 @@ export function AccountView({
     }
     const connectable: { provider: AuthProvider; available: boolean }[] = [
         { provider: 'google', available: HAS_GOOGLE },
+        { provider: 'facebook', available: HAS_FACEBOOK },
         // Telegram sign-in is disabled for now.
     ];
     // Compact inline "Connect" control for an unlinked provider row.
     function connectButton(provider: AuthProvider) {
-        if (provider !== 'google') return null;
+        const Button =
+            provider === 'google'
+                ? GoogleSignInButton
+                : provider === 'facebook'
+                  ? FacebookSignInButton
+                  : null;
+        if (!Button) return null;
         return (
-            <GoogleSignInButton
-                lang={lang}
-                compact
-                mode="link"
-                onError={setConnectError}
-            />
+            <Button lang={lang} compact mode="link" onError={setConnectError} />
         );
     }
 

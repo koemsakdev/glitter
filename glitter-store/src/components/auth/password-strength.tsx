@@ -45,9 +45,12 @@ const LEVELS = [
 export function PasswordStrength({
     password,
     lang,
+    compact = false,
 }: {
     password: string;
     lang: Lang;
+    /** Just the bar and its label (tight forms). */
+    compact?: boolean;
 }) {
     if (!password) return null;
     const c = {
@@ -94,34 +97,36 @@ export function PasswordStrength({
                     {tr(lang, level.key)}
                 </span>
             </div>
-            <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
-                {rules.map((r) => (
-                    <li
-                        key={r.key}
-                        className={cn(
-                            'flex items-center gap-1.5',
-                            r.ok
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-zinc-500 dark:text-zinc-400',
-                        )}
-                    >
-                        {r.ok ? (
-                            <Check className="size-3.5 shrink-0" />
-                        ) : (
-                            <Circle className="size-3 shrink-0 opacity-50" />
-                        )}
-                        {tr(lang, r.key).replace(
-                            '{n}',
-                            String(PASSWORD_MIN_LENGTH),
-                        )}
-                        {r.optional && (
-                            <span className="opacity-60">
-                                ({tr(lang, 'pwOptional')})
-                            </span>
-                        )}
-                    </li>
-                ))}
-            </ul>
+            {!compact && (
+                <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+                    {rules.map((r) => (
+                        <li
+                            key={r.key}
+                            className={cn(
+                                'flex items-center gap-1.5',
+                                r.ok
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-zinc-500 dark:text-zinc-400',
+                            )}
+                        >
+                            {r.ok ? (
+                                <Check className="size-3.5 shrink-0" />
+                            ) : (
+                                <Circle className="size-3 shrink-0 opacity-50" />
+                            )}
+                            {tr(lang, r.key).replace(
+                                '{n}',
+                                String(PASSWORD_MIN_LENGTH),
+                            )}
+                            {r.optional && (
+                                <span className="opacity-60">
+                                    ({tr(lang, 'pwOptional')})
+                                </span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }

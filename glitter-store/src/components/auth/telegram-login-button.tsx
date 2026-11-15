@@ -1,5 +1,6 @@
 'use client';
 
+import { FaTelegram } from 'react-icons/fa';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -32,7 +33,9 @@ declare global {
 function loadTelegramScript(): Promise<void> {
     if (window.Telegram?.Login) return Promise.resolve();
     return new Promise((resolve, reject) => {
-        let script = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
+        let script = document.getElementById(
+            SCRIPT_ID,
+        ) as HTMLScriptElement | null;
         if (!script) {
             script = document.createElement('script');
             script.id = SCRIPT_ID;
@@ -41,7 +44,11 @@ function loadTelegramScript(): Promise<void> {
             document.body.appendChild(script);
         }
         script.addEventListener('load', () => resolve(), { once: true });
-        script.addEventListener('error', () => reject(new Error('Could not load Telegram')), { once: true });
+        script.addEventListener(
+            'error',
+            () => reject(new Error('Could not load Telegram')),
+            { once: true },
+        );
     });
 }
 
@@ -127,7 +134,9 @@ export function TelegramLoginButton({
             );
         } catch (e) {
             setBusy(false);
-            onError?.(e instanceof Error ? e.message : 'Could not load Telegram');
+            onError?.(
+                e instanceof Error ? e.message : 'Could not load Telegram',
+            );
         }
     }
 
@@ -148,27 +157,13 @@ export function TelegramLoginButton({
                     className={`${compact ? 'size-4' : 'size-5'} animate-spin text-[#229ED9]`}
                 />
             ) : (
-                <TelegramIcon small={compact} />
+                <FaTelegram
+                    className={`${compact ? 'size-4' : 'size-5'} shrink-0 text-[#229ED9]`}
+                />
             )}
             <span>
                 {label ?? (compact ? 'Connect' : 'Continue with Telegram')}
             </span>
         </button>
-    );
-}
-
-function TelegramIcon({ small = false }: { small?: boolean }) {
-    return (
-        <svg
-            className={small ? 'size-4 shrink-0' : 'size-5 shrink-0'}
-            viewBox="0 0 24 24"
-            aria-hidden
-        >
-            <circle cx="12" cy="12" r="12" fill="#229ED9" />
-            <path
-                fill="#fff"
-                d="M5.43 11.87l11.57-4.46c.54-.2 1.01.13.83.94l-1.97 9.28c-.15.66-.54.82-1.09.51l-3-2.21-1.45 1.4c-.16.16-.3.29-.6.29l.21-3.05 5.56-5.02c.24-.21-.05-.33-.38-.12l-6.87 4.33-2.96-.92c-.64-.2-.66-.64.15-.97z"
-            />
-        </svg>
     );
 }

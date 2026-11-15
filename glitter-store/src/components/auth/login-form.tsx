@@ -3,13 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { SocialAuth } from '@/components/auth/social-auth';
 import {
+    AuthField,
     AuthShell,
     authInputCls,
+    authInputErrorCls,
     authPrimaryBtnCls,
 } from '@/components/auth/auth-shell';
+import { fieldErrors, loginSchema } from '@/lib/validation';
 import { VerifyEmailStep } from '@/components/auth/verify-email-step';
 import {
     SignInOverlay,
@@ -23,16 +26,33 @@ export function LoginForm({
     lang: initialLang,
     logoUrl,
     brandName,
+    next = '/account',
 }: {
     lang: Lang;
     logoUrl?: string | null;
     brandName?: string;
+    /** Where to go after signing in (a same-site path). */
+    next?: string;
 }) {
     const { lang } = useLang(initialLang);
     const router = useRouter();
     const { login, user, loading } = useAuth();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
+    const [form, setForm] = useState({ email: '', password: '' });
+    const { email, password } = form;
+    // Field errors appear after the first submit, then update as they type.
+    const [errors, setErrors] = useState<
+        Partial<Record<keyof typeof form, string>>
+    >({});
+    const [submitted, setSubmitted] = useState(false);
+
+    function change(field: keyof typeof form, value: string) {
+        const next = { ...form, [field]: value };
+        setForm(next);
+        setError('');
+        if (submitted) {
+            setErrors(fieldErrors(loginSchema(lang), next) ?? {});
+        }
+    }
     const [showPw, setShowPw] = useState(false);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
@@ -41,24 +61,26 @@ export function LoginForm({
     const [phase, setPhase] = useState<SignInPhase>('idle');
 
     useEffect(() => {
-        router.prefetch('/account');
-    }, [router]);
+        router.prefetch(next);
+    }, [router, next]);
 
     // Already signed in (e.g. back button / returning visitor) → account.
     useEffect(() => {
-        if (!loading && user) router.replace('/account');
-    }, [loading, user, router]);
+        if (!loading && user) router.replace(next);
+    }, [loading, user, router, next]);
 
     async function submit(e: React.FormEvent) {
         e.preventDefault();
         setError('');
-        if (!email.trim()) return setError(tr(lang, 'emailRequired'));
-        if (!password) return setError(tr(lang, 'passwordRequired'));
+        setSubmitted(true);
+        const problems = fieldErrors(loginSchema(lang), form);
+        setErrors(problems ?? {});
+        if (problems) return;
         setSubmitting(true);
         try {
             await login(email.trim(), password);
             setPhase('done');
-            router.replace('/account');
+            router.replace(next);
         } catch (err) {
             if (err instanceof EmailNotVerifiedError) {
                 setPendingEmail(err.email);
@@ -91,42 +113,41 @@ export function LoginForm({
                     lang={lang}
                     email={pendingEmail}
                     onBack={() => setPendingEmail(null)}
+                    next={next}
                 />
             ) : (
                 <>
-                    <form onSubmit={submit} className="mt-6 space-y-4">
-                        <div>
-                            <label className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-200">
-                                {tr(lang, 'email')}
-                            </label>
-                            <div className="relative">
-                                <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                                <input
-                                    type="email"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className={authInputCls}
-                                    autoComplete="email"
-                                    placeholder="you@example.com"
-                                />
-                            </div>
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-200">
-                                {tr(lang, 'password')}
-                            </label>
-                            <div className="relative">
-                                <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-                                <input
-                                    type={showPw ? 'text' : 'password'}
-                                    value={password}
-                                    onChange={(e) =>
-                                        setPassword(e.target.value)
-                                    }
-                                    className={`${authInputCls} pr-10`}
-                                    autoComplete="current-password"
-                                    placeholder="••••••••"
-                                />
+                    <form
+                        onSubmit={submit}
+                        noValidate
+                        className="mt-6 space-y-4"
+                    >
+                        <AuthField
+                            id="email"
+                            label={tr(lang, 'email')}
+                            error={errors.email}
+                        >
+                            <input
+                                id="email"
+                                type="email"
+                                value={email}
+                                onChange={(e) =>
+                                    change('email', e.target.value)
+                                }
+                                aria-invalid={!!errors.email}
+                                aria-describedby={
+                                    errors.email ? 'email-error' : undefined
+                                }
+                                className={`${authInputCls} ${errors.email ? authInputErrorCls : ''}`}
+                                autoComplete="email"
+                                placeholder={tr(lang, 'phEmail')}
+                            />
+                        </AuthField>
+                        <AuthField
+                            id="password"
+                            label={tr(lang, 'password')}
+                            error={errors.password}
+                            trailing={
                                 <button
                                     type="button"
                                     onClick={() => setShowPw((v) => !v)}
@@ -144,8 +165,26 @@ export function LoginForm({
                                         <Eye className="size-4" />
                                     )}
                                 </button>
-                            </div>
-                        </div>
+                            }
+                        >
+                            <input
+                                id="password"
+                                type={showPw ? 'text' : 'password'}
+                                value={password}
+                                onChange={(e) =>
+                                    change('password', e.target.value)
+                                }
+                                aria-invalid={!!errors.password}
+                                aria-describedby={
+                                    errors.password
+                                        ? 'password-error'
+                                        : undefined
+                                }
+                                className={`${authInputCls} pr-10 ${errors.password ? authInputErrorCls : ''}`}
+                                autoComplete="current-password"
+                                placeholder={tr(lang, 'phPassword')}
+                            />
+                        </AuthField>
 
                         {error && (
                             <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
@@ -167,12 +206,20 @@ export function LoginForm({
                         </button>
                     </form>
 
-                    <SocialAuth lang={lang} onError={setError} />
+                    <SocialAuth
+                        lang={lang}
+                        onError={setError}
+                        returnTo={next}
+                    />
 
                     <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                         {tr(lang, 'noAccount')}{' '}
                         <Link
-                            href="/account/register"
+                            href={
+                                next === '/account'
+                                    ? '/account/register'
+                                    : `/account/register?next=${encodeURIComponent(next)}`
+                            }
                             className="font-semibold text-(--brand) hover:underline"
                         >
                             {tr(lang, 'register')}

@@ -16,6 +16,7 @@ import { UsersService } from '../users/user.service';
 import { UserEntity } from '../users/entities/user.entity';
 import { AuthAccountEntity } from '../users/entities/auth-account.entity';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { FacebookLoginDto } from './dto/facebook-login.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { StaffLoginDto } from './dto/staff-login.dto';
@@ -411,12 +412,27 @@ export class AuthService {
   // ==========================================================================
 
   async linkGoogle(userId: string, dto: GoogleLoginDto): Promise<void> {
-    const p = await this.verifyGoogleIdToken(dto.idToken);
+    const p = await this.verifyGoogle(dto);
     await this.usersService.linkOAuthToUser(userId, {
       provider: 'google',
       providerAccountId: p.sub,
       email: p.email ?? null,
       fullName: p.name ?? p.email ?? 'Google User',
+      profileImageUrl: p.picture ?? null,
+      accessToken: null,
+      refreshToken: null,
+      tokenExpiresAt: null,
+      rawProfile: p as unknown as Record<string, unknown>,
+    });
+  }
+
+  async linkFacebook(userId: string, dto: FacebookLoginDto): Promise<void> {
+    const p = await this.verifyFacebook(dto.accessToken);
+    await this.usersService.linkOAuthToUser(userId, {
+      provider: 'facebook',
+      providerAccountId: p.id,
+      email: p.email ?? null,
+      fullName: p.name ?? p.email ?? 'Facebook User',
       profileImageUrl: p.picture ?? null,
       accessToken: null,
       refreshToken: null,
@@ -460,7 +476,7 @@ export class AuthService {
     tokens: AuthTokenResponse;
     isNewUser: boolean;
   }> {
-    const googleProfile = await this.verifyGoogleIdToken(dto.idToken);
+    const googleProfile = await this.verifyGoogle(dto);
 
     const { user, isNewUser } = await this.usersService.findOrCreateFromOAuth({
       provider: 'google',
@@ -482,6 +498,97 @@ export class AuthService {
 
     const tokens = this.issueTokens(user);
     return { user, tokens, isNewUser };
+  }
+
+  // ==========================================================================
+  // FACEBOOK (popup login — verify the user token with Facebook, then find-or-create)
+  // ==========================================================================
+
+  async loginWithFacebook(dto: FacebookLoginDto): Promise<{
+    user: UserEntity;
+    tokens: AuthTokenResponse;
+    isNewUser: boolean;
+  }> {
+    const p = await this.verifyFacebook(dto.accessToken);
+    const { user, isNewUser } = await this.usersService.findOrCreateFromOAuth({
+      provider: 'facebook',
+      providerAccountId: p.id,
+      email: p.email ?? null,
+      fullName: p.name ?? p.email ?? 'Facebook User',
+      profileImageUrl: p.picture ?? null,
+      accessToken: null,
+      refreshToken: null,
+      tokenExpiresAt: null,
+      rawProfile: p as unknown as Record<string, unknown>,
+    });
+    if (user.accountStatus !== 'active') {
+      throw new UnauthorizedException(
+        `Account is ${user.accountStatus}. Contact support.`,
+      );
+    }
+    return { user, tokens: this.issueTokens(user), isNewUser };
+  }
+
+  /**
+   * Check a Facebook user token with Facebook: it must be valid and issued to
+   * OUR app (so a token from another app can't sign in here), then read the
+   * profile. Every Graph call carries appsecret_proof, as Facebook advises.
+   */
+  private async verifyFacebook(accessToken: string): Promise<{
+    id: string;
+    name?: string;
+    email?: string;
+    picture?: string;
+  }> {
+    const appId = this.configService.get<string>('FACEBOOK_APP_ID');
+    const appSecret = this.configService.get<string>('FACEBOOK_APP_SECRET');
+    if (!appId || !appSecret) {
+      throw new Error(
+        'FACEBOOK_APP_ID / FACEBOOK_APP_SECRET are not configured. Set them in .env before using Facebook login.',
+      );
+    }
+    const graph = 'https://graph.facebook.com/v21.0';
+
+    const debug = await fetch(
+      `${graph}/debug_token?input_token=${encodeURIComponent(accessToken)}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`,
+    );
+    const check = (await debug.json().catch(() => ({}))) as {
+      data?: { app_id?: string; is_valid?: boolean; user_id?: string };
+    };
+    if (!debug.ok || !check.data?.is_valid) {
+      throw new UnauthorizedException('Invalid Facebook sign-in');
+    }
+    if (check.data.app_id !== appId) {
+      throw new UnauthorizedException(
+        'Facebook sign-in was not issued for this application',
+      );
+    }
+
+    const proof = createHmac('sha256', appSecret)
+      .update(accessToken)
+      .digest('hex');
+    const me = await fetch(
+      `${graph}/me?fields=id,name,email,picture.width(256).height(256)&access_token=${encodeURIComponent(accessToken)}&appsecret_proof=${proof}`,
+    );
+    if (!me.ok) throw new UnauthorizedException('Invalid Facebook sign-in');
+    const profile = (await me.json()) as {
+      id: string;
+      name?: string;
+      email?: string;
+      picture?: { data?: { url?: string; is_silhouette?: boolean } };
+    };
+    if (profile.id !== check.data.user_id) {
+      throw new UnauthorizedException('Invalid Facebook sign-in');
+    }
+    return {
+      id: profile.id,
+      name: profile.name,
+      email: profile.email,
+      // Skip Facebook's grey placeholder silhouette.
+      picture: profile.picture?.data?.is_silhouette
+        ? undefined
+        : profile.picture?.data?.url,
+    };
   }
 
   // ==========================================================================
@@ -564,6 +671,77 @@ export class AuthService {
         'Telegram login has expired. Please try again.',
       );
     }
+  }
+
+  /** Verify whichever Google token the client sent (see GoogleLoginDto). */
+  private async verifyGoogle(dto: GoogleLoginDto): Promise<GoogleProfile> {
+    if (dto.accessToken) return this.verifyGoogleAccessToken(dto.accessToken);
+    if (dto.idToken) return this.verifyGoogleIdToken(dto.idToken);
+    throw new UnauthorizedException('Missing Google token');
+  }
+
+  /**
+   * Verify a Google access token: it must have been issued to OUR client ID
+   * (so a token from another app can't log in here), then read the profile.
+   */
+  private async verifyGoogleAccessToken(
+    accessToken: string,
+  ): Promise<GoogleProfile> {
+    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+    if (!clientId) {
+      throw new Error(
+        'GOOGLE_CLIENT_ID is not configured. Set it in .env before using Google login.',
+      );
+    }
+    const info = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    );
+    if (!info.ok) throw new UnauthorizedException('Invalid Google sign-in');
+    const token = (await info.json()) as {
+      aud?: string;
+      azp?: string;
+      sub?: string;
+      expires_in?: string;
+    };
+    if (token.aud !== clientId && token.azp !== clientId) {
+      throw new UnauthorizedException(
+        'Google sign-in was not issued for this application',
+      );
+    }
+    if (!token.expires_in || Number(token.expires_in) <= 0) {
+      throw new UnauthorizedException('Google sign-in has expired');
+    }
+
+    const res = await fetch(
+      'https://openidconnect.googleapis.com/v1/userinfo',
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    );
+    if (!res.ok) throw new UnauthorizedException('Invalid Google sign-in');
+    const user = (await res.json()) as {
+      sub: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+      picture?: string;
+      given_name?: string;
+      family_name?: string;
+    };
+    if (user.sub !== token.sub) {
+      throw new UnauthorizedException('Invalid Google sign-in');
+    }
+    return {
+      iss: 'https://accounts.google.com',
+      aud: clientId,
+      sub: user.sub,
+      email: user.email,
+      email_verified: user.email_verified ? 'true' : 'false',
+      name: user.name,
+      picture: user.picture,
+      given_name: user.given_name,
+      family_name: user.family_name,
+    };
   }
 
   /**

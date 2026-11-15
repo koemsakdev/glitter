@@ -2,7 +2,6 @@
 
 import { SafeImg } from '@/components/ui/safe-img';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
     BadgeCheck,
     Check,
@@ -28,6 +27,7 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { ImageLightbox } from '@/components/image-lightbox';
+import { LoginPromptSheet } from '@/components/auth/login-prompt-sheet';
 import { StarRating } from '@/components/ui/star-rating';
 import { useLang } from '@/lib/lang-context';
 import { pick, tr, type Lang } from '@/lib/locale';
@@ -107,6 +107,8 @@ export function ProductReviews({
     }, [reviews]);
 
     // ---- form state ----
+    // Logged out: "Write a review" asks to log in, without leaving the page.
+    const [askLogin, setAskLogin] = useState(false);
     const [showForm, setShowForm] = useState(false);
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
@@ -352,15 +354,21 @@ export function ProductReviews({
                             {tr(lang, 'writeReview')}
                         </button>
                     ) : (
-                        <Link
-                            href="/account/login"
+                        <button
+                            type="button"
+                            onClick={() => setAskLogin(true)}
                             className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 hover:border-(--brand) hover:text-(--brand) dark:border-zinc-700 dark:text-zinc-200"
                         >
                             <LogIn className="size-4" />
                             {tr(lang, 'writeReview')}
-                        </Link>
+                        </button>
                     ))}
             </div>
+            <LoginPromptSheet
+                open={askLogin}
+                onClose={() => setAskLogin(false)}
+                reason="review"
+            />
 
             {done && (
                 <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">

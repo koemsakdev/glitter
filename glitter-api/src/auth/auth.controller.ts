@@ -36,6 +36,7 @@ import {
   ResendEmailCodeDto,
   VerifyEmailDto,
 } from './dto/verify-email.dto';
+import { FacebookLoginDto } from './dto/facebook-login.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { StaffLoginDto } from './dto/staff-login.dto';
@@ -185,6 +186,24 @@ export class AuthController {
   }
 
   @Public()
+  @Post('facebook')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Login or signup with Facebook',
+    description:
+      'Client-side popup login. Frontend gets a Facebook user access token and sends it here; we verify it with Facebook. First-time users auto-registered as customers.',
+  })
+  @ApiBody({ type: FacebookLoginDto })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 401, description: 'Invalid Facebook token' })
+  async facebookLogin(@Body() dto: FacebookLoginDto) {
+    const { user, tokens, isNewUser } =
+      await this.authService.loginWithFacebook(dto);
+    const userResponse = await this.usersService.findOne(user.id);
+    return { user: userResponse.data, tokens, isNewUser };
+  }
+
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -304,6 +323,19 @@ export class AuthController {
     @Body() dto: GoogleLoginDto,
   ): Promise<{ ok: true }> {
     await this.authService.linkGoogle(userId, dto);
+    return { ok: true };
+  }
+
+  @Post('facebook/link')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Link a Facebook account to the current user' })
+  @ApiBody({ type: FacebookLoginDto })
+  async linkFacebook(
+    @CurrentUser('id') userId: string,
+    @Body() dto: FacebookLoginDto,
+  ): Promise<{ ok: true }> {
+    await this.authService.linkFacebook(userId, dto);
     return { ok: true };
   }
 
