@@ -27,9 +27,9 @@ export function SocialAuth({
                 {tr(lang, 'orContinueWith')}
                 <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
             </div>
-            {/* Provider row: side by side when both are set up. */}
+            {/* Provider row: icon-only buttons, side by side. */}
             <div
-                className={`grid gap-3 ${HAS_GOOGLE && HAS_FACEBOOK ? 'sm:grid-cols-2' : ''}`}
+                className={`grid gap-3 ${HAS_GOOGLE && HAS_FACEBOOK ? 'grid-cols-2' : ''}`}
             >
                 <GoogleSignInButton
                     lang={lang}

@@ -107,6 +107,11 @@ export function FacebookSignInButton({
                         className={
                             compact ? authSocialCompactBtnCls : authSocialBtnCls
                         }
+                        title={
+                            compact
+                                ? undefined
+                                : tr(lang, 'continueWithFacebook')
+                        }
                     >
                         {busy ? (
                             <Loader2
@@ -117,7 +122,7 @@ export function FacebookSignInButton({
                                 className={`${icon} shrink-0 text-[#1877F2]`}
                             />
                         )}
-                        <span>
+                        <span className={compact ? undefined : 'sr-only'}>
                             {tr(
                                 lang,
                                 compact ? 'connect' : 'continueWithFacebook',

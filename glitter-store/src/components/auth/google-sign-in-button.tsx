@@ -92,13 +92,16 @@ function GoogleButton({
                     signIn();
                 }}
                 className={compact ? authSocialCompactBtnCls : authSocialBtnCls}
+                // Icon-only on the login/register row; name kept for screen
+                // readers and as a hover tooltip.
+                title={compact ? undefined : tr(lang, 'continueWithGoogle')}
             >
                 {busy ? (
                     <Loader2 className={`${icon} animate-spin text-zinc-400`} />
                 ) : (
                     <FcGoogle className={`${icon} shrink-0`} />
                 )}
-                <span>
+                <span className={compact ? undefined : 'sr-only'}>
                     {tr(lang, compact ? 'connect' : 'continueWithGoogle')}
                 </span>
             </button>
