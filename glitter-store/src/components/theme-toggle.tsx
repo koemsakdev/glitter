@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { iconBtnCls } from '@/lib/icon-button';
 import { Moon, Sun } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function ThemeToggle() {
@@ -30,14 +30,13 @@ export function ThemeToggle() {
 
     // Fixed-size placeholder until mounted to cleanly avoid a hydration flash
     if (!mounted) {
-        return <div className="h-9 w-9 rounded-full" />;
+        return <div className="size-10 rounded-full md:size-9" />;
     }
 
     return (
-        <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 rounded-full border border-neutral-200 dark:border-neutral-800"
+        <button
+            type="button"
+            className={iconBtnCls}
             onClick={toggleTheme}
             aria-label="Toggle theme"
         >
@@ -54,6 +53,6 @@ export function ThemeToggle() {
                 )}
             />
             <span className="sr-only">Toggle theme</span>
-        </Button>
+        </button>
     );
 }

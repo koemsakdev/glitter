@@ -798,7 +798,7 @@ export function CheckoutForm({
   if (items.length === 0) {
     return (
       <div className="flex min-h-screen flex-col">
-        <div className="px-4 pt-4 max-md:pt-[calc(env(safe-area-inset-top)+0.85rem)]">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-8 max-md:hidden">
           <BackLink lang={lang} fallbackHref="/products" />
         </div>
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
@@ -1321,10 +1321,10 @@ export function CheckoutForm({
 
   return (
     <div className="min-h-screen">
-      <div className="mx-auto max-w-6xl px-4 pb-28 pt-0 md:pt-8 lg:pb-12">
+      <div className="mx-auto max-w-6xl px-4 pb-28 pt-4 md:pt-8 lg:pb-12">
         {/* App-style header bar: back (left) · title (centre) · clear-all
                 (right). Sticks to the top on mobile so it stays in view. */}
-        <div className="relative mb-6 flex items-center justify-between gap-2 max-md:sticky max-md:top-0 max-md:z-30 max-md:-mx-4 max-md:border-b max-md:border-zinc-200/60 max-md:bg-white/85 max-md:px-4 max-md:pb-3 max-md:pt-[calc(env(safe-area-inset-top)+0.85rem)] max-md:backdrop-blur-lg dark:max-md:border-zinc-800/60 dark:max-md:bg-zinc-950/85">
+        <div className="relative mb-6 flex items-center justify-between gap-2 max-md:hidden">
           <BackLink lang={lang} fallbackHref="/products" />
           {/* Dead-centre title, like a native app bar */}
           <h1 className="pointer-events-none absolute left-1/2 max-w-[46%] -translate-x-1/2 truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 block md:hidden">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Check, Package } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { iconBtnCls } from '@/lib/icon-button';
 import { tr, type Lang } from '@/lib/locale';
 import { onLiveChange } from '@/lib/realtime';
 import {
@@ -82,7 +83,7 @@ export function NotificationBell({ lang }: { lang: Lang }) {
                 href="/account"
                 aria-label={tr(lang, 'notifications')}
                 title={tr(lang, 'notifications')}
-                className="flex size-9 items-center justify-center rounded-full text-zinc-600 transition-colors hover:text-(--brand) dark:text-zinc-300 h-9 w-9 border border-neutral-200 dark:border-neutral-800"
+                className={iconBtnCls}
             >
                 <Bell className="size-4" />
             </Link>
@@ -140,11 +141,11 @@ export function NotificationBell({ lang }: { lang: Lang }) {
                 type="button"
                 onClick={toggle}
                 aria-label={tr(lang, 'notifications')}
-                className="relative flex size-9 items-center justify-center rounded-full text-zinc-600 transition-colors hover:text-(--brand) dark:text-zinc-300 h-9 w-9 border border-neutral-200 dark:border-neutral-800"
+                className={iconBtnCls}
             >
                 <Bell className="size-4" />
                 {unread > 0 && (
-                    <span className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-(--brand) px-1 text-[10px] font-bold leading-4 text-white">
+                    <span className="absolute -right-1 -top-1 flex min-w-4 ring-2 ring-white dark:ring-zinc-950 items-center justify-center rounded-full bg-(--brand) px-1 text-[10px] font-bold leading-4 text-white">
                         {unread > 9 ? '9+' : unread}
                     </span>
                 )}

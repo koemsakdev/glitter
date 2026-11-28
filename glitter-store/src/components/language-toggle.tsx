@@ -5,6 +5,7 @@ import Flag from 'react-world-flags';
 import type { Lang } from '@/lib/locale';
 import { useLang } from '@/lib/lang-context';
 import { cn } from '@/lib/utils';
+import { iconBtnCls } from '@/lib/icon-button';
 
 const OPTIONS: Array<{ code: Lang; country: string; native: string; sub: string }> =
     [
@@ -45,7 +46,7 @@ export function LanguageToggle({ lang }: { lang: Lang }) {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 className={cn(
-                    'relative flex size-9 items-center justify-center rounded-full border border-zinc-200 transition-colors hover:border-(--brand) dark:border-zinc-700',
+                    iconBtnCls,
                     pending && 'opacity-60',
                 )}
             >

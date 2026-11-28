@@ -11,7 +11,7 @@ import { ProductPrice } from '@/components/product-price';
 import { AddToCart } from '@/components/add-to-cart';
 import { ProductCard } from '@/components/product-card';
 import { ProductGallery } from '@/components/product-gallery';
-import { ProductMobileAppBar } from '@/components/product-mobile-app-bar';
+import { MobileBarTitle } from '@/lib/mobile-bar';
 import { ProductReviews } from '@/components/product-reviews';
 import { WishlistButton } from '@/components/wishlist-button';
 import {
@@ -92,13 +92,9 @@ export default async function ProductDetailPage({
     ];
 
     return (
-        <div className="mx-auto max-w-6xl px-4 pb-28 pt-0 md:pb-12 md:pt-8">
+        <div className="mx-auto max-w-6xl px-4 pb-28 pt-3 md:pb-12 md:pt-8">
             {/* Mobile app-style top bar (desktop keeps the breadcrumb below) */}
-            <ProductMobileAppBar
-                lang={lang}
-                title={name}
-                productId={product.id}
-            />
+            <MobileBarTitle title={name} backHref="/products" />
 
             {/* Breadcrumb — desktop only */}
             <nav className="mb-6 hidden items-center gap-1 text-sm text-zinc-500 md:flex dark:text-zinc-400">

@@ -1,11 +1,19 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import Flag from 'react-world-flags';
-import { ChevronRight, Globe, LogIn, Menu, Moon, Sun } from 'lucide-react';
+import {
+    Bell,
+    ChevronRight,
+    Globe,
+    Heart,
+    Menu,
+    Moon,
+    Package,
+    ShoppingBag,
+    UserRound,
+    X,
+} from 'lucide-react';
 import {
     Sheet,
     SheetClose,
@@ -13,29 +21,31 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import {
+    DarkModeSwitch,
+    groupCard,
+    groupLabel,
+    LanguageSegment,
+    RowIcon,
+    SettingsRow,
+} from '@/components/ui/settings-list';
 import { UserAvatar } from '@/components/user-avatar';
 import { useAuth } from '@/lib/auth';
-import { useLang } from '@/lib/lang-context';
+import { useCart } from '@/lib/cart';
+import { iconBtnCls } from '@/lib/icon-button';
 import { resolveNavItems } from '@/lib/nav-config';
 import { pick, tr, type Lang } from '@/lib/locale';
 import type { StoreNavItem } from '@/lib/store-config';
 import { cn } from '@/lib/utils';
+import { useWishlist } from '@/lib/wishlist';
 
-const LANGS: { code: Lang; country: string; native: string }[] = [
-    { code: 'en', country: 'US', native: 'English' },
-    { code: 'km', country: 'KH', native: 'ខ្មែរ' },
-];
-
-const segBtn =
-    'flex items-center justify-center gap-2 rounded-xl py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.97]';
-const segActive =
-    'bg-white text-zinc-900 shadow-sm ring-1 ring-black/5 dark:bg-zinc-950 dark:text-white dark:ring-white/10';
-const segIdle =
-    'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200';
+const prefIcon =
+    'bg-zinc-200/70 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300';
 
 /**
- * Mobile-only hamburger. The bottom bar carries the 5 core actions; every
- * storefront menu (in the dashboard-configured order) lives here.
+ * Phone/tablet menu, styled like an iOS grouped list (Settings app): profile
+ * groupCard, quick shortcuts, the storefront pages (dashboard-configured order) and
+ * preferences. Opens from the ☰ button in the top bar.
  */
 export function MobileMenu({
     lang,
@@ -52,53 +62,70 @@ export function MobileMenu({
 }) {
     const pathname = usePathname();
     const { user } = useAuth();
-    const { lang: activeLang, setLang } = useLang(lang);
+    const { itemCount, hydrated } = useCart();
+    const { products: saved } = useWishlist();
     const items = resolveNavItems(navItems);
-
-    // Theme toggle (guest-accessible, mirrors the profile Appearance card).
-    const [isDark, setIsDark] = useState(false);
-    const [mounted, setMounted] = useState(false);
-    useEffect(() => {
-        setMounted(true);
-        setIsDark(document.documentElement.classList.contains('dark'));
-    }, []);
-    function applyTheme(dark: boolean) {
-        setIsDark(dark);
-        document.documentElement.classList.toggle('dark', dark);
-        try {
-            localStorage.setItem('theme', dark ? 'dark' : 'light');
-        } catch {
-            /* ignore */
-        }
-    }
 
     const isActive = (href: string) =>
         href === '/' ? pathname === '/' : pathname.startsWith(href);
+
+    const shortcuts: {
+        href: string;
+        label: string;
+        Icon: typeof Bell;
+        count?: number;
+    }[] = [
+        {
+            href: '/account/orders',
+            label: tr(lang, 'menuOrders'),
+            Icon: Package,
+        },
+        {
+            href: '/account/wishlist',
+            label: tr(lang, 'menuWishlist'),
+            Icon: Heart,
+            count: user ? saved.length : 0,
+        },
+        {
+            href: '/checkout',
+            label: tr(lang, 'cart'),
+            Icon: ShoppingBag,
+            count: hydrated ? itemCount : 0,
+        },
+        {
+            href: '/account/notifications',
+            label: tr(lang, 'menuAlerts'),
+            Icon: Bell,
+        },
+    ];
 
     return (
         <Sheet>
             <SheetTrigger
                 aria-label={tr(lang, 'menu')}
-                className="flex size-9 items-center justify-center rounded-md text-zinc-600 transition-colors hover:text-(--brand) dark:text-zinc-300 lg:hidden"
+                className={cn(iconBtnCls, 'lg:hidden')}
             >
-                <Menu className="size-6" />
+                <Menu className="size-[18px]" />
             </SheetTrigger>
-            <SheetContent className="w-80 gap-0 p-0">
-                {/* Brand header */}
-                <div className="flex items-center gap-3 bg-linear-to-br from-(--brand)/10 to-transparent px-5 py-5">
+            <SheetContent
+                hideClose
+                className="w-[86%] max-w-sm gap-0 bg-zinc-100 p-0 dark:bg-zinc-950"
+            >
+                {/* Header: shop + close */}
+                <div className="flex items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
                     {logo ? (
                         <img // eslint-disable-line @next/next/no-img-element
                             src={logo}
                             alt={shopName}
-                            className="size-11 rounded-full object-cover ring-1 ring-zinc-200 dark:ring-zinc-700"
+                            className="size-10 shrink-0 rounded-xl object-cover"
                         />
                     ) : (
-                        <span className="flex size-11 items-center justify-center rounded-2xl bg-(--brand) text-lg font-bold text-white">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--brand) font-bold text-white">
                             {shopName.charAt(0).toUpperCase()}
                         </span>
                     )}
-                    <div className="min-w-0">
-                        <SheetTitle className="truncate text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    <div className="min-w-0 flex-1">
+                        <SheetTitle className="truncate text-[17px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
                             {shopName}
                         </SheetTitle>
                         {tagline && (
@@ -107,168 +134,197 @@ export function MobileMenu({
                             </p>
                         )}
                     </div>
+                    <SheetClose
+                        aria-label={tr(lang, 'close')}
+                        className={iconBtnCls}
+                    >
+                        <X className="size-[18px]" />
+                    </SheetClose>
                 </div>
 
-                {/* Menu list */}
-                <div className="flex flex-1 flex-col overflow-y-auto px-3 py-3">
-                    <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                        {tr(lang, 'menu')}
-                    </p>
-                    <nav className="flex flex-col gap-1">
-                        {items.map(({ id, href, trKey, Icon, labelEn, labelKm }) => {
-                            const active = isActive(href);
-                            return (
-                                <SheetClose asChild key={id}>
+                <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-1">
+                    {/* Profile */}
+                    {user ? (
+                        <SheetClose asChild>
+                            <Link
+                                href="/account"
+                                className={cn(
+                                    groupCard,
+                                    'flex items-center gap-3 p-3.5 transition-colors active:bg-zinc-50 dark:active:bg-zinc-800',
+                                )}
+                            >
+                                <UserAvatar
+                                    src={user.profileImageUrl}
+                                    name={user.fullName}
+                                    className="size-12 shrink-0 rounded-full text-sm"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[15px] font-semibold text-zinc-900 dark:text-zinc-50">
+                                        {user.fullName}
+                                    </span>
+                                    <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                        {user.email || tr(lang, 'viewProfile')}
+                                    </span>
+                                </span>
+                                <ChevronRight className="size-4 shrink-0 text-zinc-300 dark:text-zinc-600" />
+                            </Link>
+                        </SheetClose>
+                    ) : (
+                        <div className={cn(groupCard, 'p-4')}>
+                            <div className="flex items-start gap-3">
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-(--brand)/12 text-(--brand)">
+                                    <UserRound className="size-5" />
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="text-[15px] font-semibold leading-snug text-zinc-900 dark:text-zinc-50">
+                                        {tr(lang, 'menuGuestTitle')}
+                                    </p>
+                                    <p className="mt-0.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                                        {tr(lang, 'menuGuestSub')}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="mt-3.5 grid grid-cols-2 gap-2">
+                                <SheetClose asChild>
                                     <Link
-                                        href={href}
-                                        className={cn(
-                                            'group flex items-center gap-3 rounded-2xl px-2.5 py-2.5 text-sm font-medium transition-colors',
-                                            active
-                                                ? 'bg-(--brand)/10 text-(--brand)'
-                                                : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800',
-                                        )}
+                                        href="/account/login"
+                                        className="flex h-10 items-center justify-center rounded-xl bg-(--brand) text-sm font-semibold text-white transition-transform active:scale-[0.97]"
                                     >
-                                        <span
-                                            className={cn(
-                                                'flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors',
-                                                active
-                                                    ? 'bg-(--brand) text-white'
-                                                    : 'bg-zinc-100 text-zinc-500 group-hover:text-(--brand) dark:bg-zinc-800 dark:text-zinc-400',
-                                            )}
-                                        >
-                                            <Icon className="size-5" />
-                                        </span>
-                                        <span className="flex-1">
-                                            {pick(lang, labelEn, labelKm) ||
-                                                tr(lang, trKey)}
-                                        </span>
-                                        <ChevronRight
-                                            className={cn(
-                                                'size-4 shrink-0 transition-opacity',
-                                                active
-                                                    ? 'opacity-100'
-                                                    : 'opacity-0 group-hover:opacity-40',
-                                            )}
-                                        />
+                                        {tr(lang, 'login')}
                                     </Link>
                                 </SheetClose>
-                            );
-                        })}
-                    </nav>
-                </div>
-
-                {/* Preferences + account, pinned to the bottom. Available to
-                    everyone — guests can switch language / theme without login. */}
-                <div className="mt-auto">
-                    {/* Preferences: language + light/dark */}
-                    <div className="border-t border-zinc-200 px-3 py-3 dark:border-zinc-800">
-                        <p className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-                            {tr(lang, 'preferences')}
-                        </p>
-                        <div className="mb-1.5 flex items-center gap-2 px-2">
-                            <Globe className="size-3.5 text-(--brand)" />
-                            <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                                {tr(lang, 'language')}
-                            </span>
+                                <SheetClose asChild>
+                                    <Link
+                                        href="/account/register"
+                                        className="flex h-10 items-center justify-center rounded-xl bg-zinc-100 text-sm font-semibold text-zinc-900 transition-transform active:scale-[0.97] dark:bg-zinc-800 dark:text-zinc-50"
+                                    >
+                                        {tr(lang, 'register')}
+                                    </Link>
+                                </SheetClose>
+                            </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800/70">
-                            {LANGS.map((o) => (
-                                <button
-                                    key={o.code}
-                                    type="button"
-                                    onClick={() => setLang(o.code)}
-                                    aria-pressed={activeLang === o.code}
+                    )}
+
+                    {/* Quick shortcuts */}
+                    <div className="grid grid-cols-4 gap-2">
+                        {shortcuts.map(({ href, label, Icon, count }) => (
+                            <SheetClose asChild key={href}>
+                                <Link
+                                    href={href}
                                     className={cn(
-                                        segBtn,
-                                        activeLang === o.code
-                                            ? segActive
-                                            : segIdle,
+                                        groupCard,
+                                        'flex flex-col items-center gap-1.5 px-1 py-3 transition-transform active:scale-[0.96]',
+                                        isActive(href) &&
+                                            'ring-2 ring-(--brand)/40',
                                     )}
                                 >
-                                    <span className="size-5 shrink-0 overflow-hidden rounded-full ring-1 ring-black/10 dark:ring-white/15">
-                                        <Flag
-                                            code={o.country}
-                                            className="size-full object-cover"
-                                        />
+                                    <span className="relative flex size-10 items-center justify-center rounded-full bg-(--brand)/12 text-(--brand)">
+                                        <Icon className="size-5" />
+                                        {!!count && (
+                                            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-(--brand) px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
+                                                {count > 99 ? '99+' : count}
+                                            </span>
+                                        )}
                                     </span>
-                                    {o.native}
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="mb-1.5 mt-3 flex items-center gap-2 px-2">
-                            <Moon className="size-3.5 text-(--brand)" />
-                            <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                                {tr(lang, 'appearance')}
-                            </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800/70">
-                            <button
-                                type="button"
-                                onClick={() => applyTheme(false)}
-                                disabled={!mounted}
-                                aria-pressed={mounted && !isDark}
-                                className={cn(
-                                    segBtn,
-                                    mounted && !isDark ? segActive : segIdle,
-                                )}
-                            >
-                                <Sun className="size-4" />
-                                {tr(lang, 'light')}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => applyTheme(true)}
-                                disabled={!mounted}
-                                aria-pressed={mounted && isDark}
-                                className={cn(
-                                    segBtn,
-                                    mounted && isDark ? segActive : segIdle,
-                                )}
-                            >
-                                <Moon className="size-4" />
-                                {tr(lang, 'dark')}
-                            </button>
-                        </div>
+                                    <span className="w-full truncate text-center text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
+                                        {label}
+                                    </span>
+                                </Link>
+                            </SheetClose>
+                        ))}
                     </div>
 
-                    {/* Account footer */}
-                    <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-                    <SheetClose asChild>
-                        <Link
-                            href="/account"
-                            className="flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                        >
-                            {user ? (
-                                <>
-                                    <UserAvatar
-                                        src={user.profileImageUrl}
-                                        name={user.fullName}
-                                        className="size-9 shrink-0 rounded-full text-xs"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                                            {user.fullName}
-                                        </span>
-                                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-                                            {tr(lang, 'account')}
-                                        </span>
-                                    </span>
-                                </>
-                            ) : (
-                                <>
-                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-(--brand)/10 text-(--brand)">
-                                        <LogIn className="size-5" />
-                                    </span>
-                                    <span className="flex-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                                        {tr(lang, 'login')}
-                                    </span>
-                                </>
+                    {/* Store pages */}
+                    <section>
+                        <p className={groupLabel}>{tr(lang, 'menu')}</p>
+                        <nav className={groupCard}>
+                            {items.map(
+                                ({
+                                    id,
+                                    href,
+                                    trKey,
+                                    Icon,
+                                    labelEn,
+                                    labelKm,
+                                }) => {
+                                    const active = isActive(href);
+                                    return (
+                                        <SheetClose asChild key={id}>
+                                            <Link
+                                                href={href}
+                                                aria-current={
+                                                    active ? 'page' : undefined
+                                                }
+                                                className="group flex items-center gap-3 pl-3.5 transition-colors active:bg-zinc-50 dark:active:bg-zinc-800"
+                                            >
+                                                <span
+                                                    className={cn(
+                                                        'flex size-8 shrink-0 items-center justify-center rounded-[9px]',
+                                                        active
+                                                            ? 'bg-(--brand) text-white'
+                                                            : 'bg-(--brand)/12 text-(--brand)',
+                                                    )}
+                                                >
+                                                    <Icon className="size-[17px]" />
+                                                </span>
+                                                {/* Hairline divider inset past the icon, iOS-style */}
+                                                <span className="flex min-h-12 flex-1 items-center gap-2 border-b border-zinc-100 pr-3.5 group-last:border-0 dark:border-zinc-800">
+                                                    <span
+                                                        className={cn(
+                                                            'flex-1 text-[15px]',
+                                                            active
+                                                                ? 'font-semibold text-(--brand)'
+                                                                : 'text-zinc-900 dark:text-zinc-100',
+                                                        )}
+                                                    >
+                                                        {pick(
+                                                            lang,
+                                                            labelEn,
+                                                            labelKm,
+                                                        ) || tr(lang, trKey)}
+                                                    </span>
+                                                    {active ? (
+                                                        <span className="size-2 rounded-full bg-(--brand)" />
+                                                    ) : (
+                                                        <ChevronRight className="size-4 shrink-0 text-zinc-300 dark:text-zinc-600" />
+                                                    )}
+                                                </span>
+                                            </Link>
+                                        </SheetClose>
+                                    );
+                                },
                             )}
-                            <ChevronRight className="size-4 shrink-0 text-zinc-400" />
-                        </Link>
-                    </SheetClose>
-                    </div>
+                        </nav>
+                    </section>
+
+                    {/* Preferences */}
+                    <section>
+                        <p className={groupLabel}>{tr(lang, 'preferences')}</p>
+                        <div className={groupCard}>
+                            <SettingsRow
+                                icon={
+                                    <RowIcon className={prefIcon}>
+                                        <Globe />
+                                    </RowIcon>
+                                }
+                                title={tr(lang, 'language')}
+                                right={<LanguageSegment lang={lang} />}
+                            />
+                            <SettingsRow
+                                icon={
+                                    <RowIcon className={prefIcon}>
+                                        <Moon />
+                                    </RowIcon>
+                                }
+                                title={tr(lang, 'darkMode')}
+                                right={<DarkModeSwitch lang={lang} />}
+                            />
+                        </div>
+                    </section>
+
+                    <p className="text-center text-[11px] text-zinc-400 dark:text-zinc-500">
+                        © {new Date().getFullYear()} {shopName}
+                    </p>
                 </div>
             </SheetContent>
         </Sheet>

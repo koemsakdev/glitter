@@ -12,12 +12,14 @@ export function NavLink({
     className,
     target,
     rel,
+    title,
 }: {
     href: string;
     children: ReactNode;
     className?: string;
     target?: string;
     rel?: string;
+    title?: string;
 }) {
     const pathname = usePathname();
     const active =
@@ -28,6 +30,7 @@ export function NavLink({
             href={href}
             target={target}
             rel={rel}
+            title={title}
             aria-current={active ? 'page' : undefined}
             className={cn(
                 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',

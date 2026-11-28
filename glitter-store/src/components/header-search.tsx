@@ -21,6 +21,7 @@ import {
     type SearchProduct,
 } from '@/lib/api';
 import { pick, tr, type Lang } from '@/lib/locale';
+import { iconBtnCls } from '@/lib/icon-button';
 import { cn } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 
@@ -55,10 +56,13 @@ export function HeaderSearch({
     className = '',
     hotkey = false,
     initialPopular = [],
+    variant = 'icon',
 }: {
     lang: Lang;
     className?: string;
     hotkey?: boolean;
+    /** 'field' = a full search bar (phone home screen), 'icon' = round button. */
+    variant?: 'icon' | 'field';
     /** Server-rendered popular products so the palette is instant on open. */
     initialPopular?: Product[];
 }) {
@@ -140,11 +144,22 @@ export function HeaderSearch({
                 aria-label={tr(lang, 'search')}
                 title={tr(lang, 'search')}
                 className={cn(
-                    'flex size-9 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-(--brand) dark:text-zinc-300 dark:hover:bg-zinc-800 h-9 w-9 border border-neutral-200 dark:border-neutral-800',
+                    variant === 'field'
+                        ? 'flex h-10 w-full min-w-0 items-center gap-2 rounded-full bg-zinc-100 px-3.5 text-left text-[15px] text-zinc-400 transition-colors active:bg-zinc-200 dark:bg-zinc-800/80 dark:text-zinc-500 dark:active:bg-zinc-800'
+                        : iconBtnCls,
                     className,
                 )}
             >
-                <Search className="size-4" />
+                <Search
+                    className={cn(
+                        'size-4 shrink-0',
+                        variant === 'field' &&
+                            'text-zinc-500 dark:text-zinc-400',
+                    )}
+                />
+                {variant === 'field' && (
+                    <span className="truncate">{tr(lang, 'search')}</span>
+                )}
             </button>
 
             <Dialog.Root

@@ -12,8 +12,11 @@ export const SheetTitle = DialogPrimitive.Title;
 
 export const SheetContent = React.forwardRef<
     React.ElementRef<typeof DialogPrimitive.Content>,
-    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+        /** Hide the default close button (when the content draws its own). */
+        hideClose?: boolean;
+    }
+>(({ className, children, hideClose, ...props }, ref) => (
     <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
             data-slot="sheet-overlay"
@@ -29,10 +32,10 @@ export const SheetContent = React.forwardRef<
             {...props}
         >
             {children}
-            <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1.5 text-zinc-500 outline-none hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            {!hideClose && <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1.5 text-zinc-500 outline-none hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 <X className="size-5" />
                 <span className="sr-only">Close</span>
-            </DialogPrimitive.Close>
+            </DialogPrimitive.Close>}
         </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
 ));

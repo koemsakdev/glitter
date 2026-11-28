@@ -76,23 +76,27 @@ export function SiteHeader({
                             - Morph to matching standalone utility-button styles on `md` screens
                             - Expand back to a full textual inline menu link on standard desktop views (`lg`)
                         */}
-                        <nav className="ml-2 hidden items-center gap-1 md:flex">
+                        <nav className="ml-2 hidden items-center gap-0.5 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 md:flex dark:border-zinc-800 dark:bg-zinc-900/70">
                             {navItems.map(
-                                ({ id, href, trKey, Icon, labelEn, labelKm }) => (
-                                    <NavLink
-                                        key={id}
-                                        href={href}
-                                        className="flex items-center justify-center transition-colors rounded-full text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-50
-                                               md:size-9 md:hover:bg-zinc-100 md:dark:hover:bg-zinc-800
-                                               lg:w-auto lg:h-auto lg:px-3 lg:py-1.5 lg:rounded-lg lg:gap-2 lg:hover:bg-zinc-50 lg:dark:hover:bg-zinc-900"
-                                    >
-                                        <Icon className="size-4 shrink-0" />
-                                        <span className="hidden lg:inline text-sm font-medium">
-                                            {pick(lang, labelEn, labelKm) ||
-                                                tr(lang, trKey)}
-                                        </span>
-                                    </NavLink>
-                                ),
+                                ({ id, href, trKey, Icon, labelEn, labelKm }) => {
+                                    const label =
+                                        pick(lang, labelEn, labelKm) ||
+                                        tr(lang, trKey);
+                                    return (
+                                        <NavLink
+                                            key={id}
+                                            href={href}
+                                            title={label}
+                                            className="group h-8 min-w-8 justify-center gap-1.5 rounded-full px-2 text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-xs lg:px-3 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 aria-[current=page]:bg-(--brand) aria-[current=page]:px-3 aria-[current=page]:text-white aria-[current=page]:shadow-md aria-[current=page]:shadow-(--brand)/25 aria-[current=page]:hover:bg-(--brand) aria-[current=page]:hover:text-white"
+                                        >
+                                            <Icon className="size-4 shrink-0" />
+                                            {/* Icon-only on tablets except the current page, which shows its name; full labels on desktop. */}
+                                            <span className="hidden text-sm font-medium group-aria-[current=page]:inline lg:inline">
+                                                {label}
+                                            </span>
+                                        </NavLink>
+                                    );
+                                },
                             )}
                         </nav>
 
