@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, CheckCheck, Loader2, Package } from 'lucide-react';
-import { BackLink } from '@/components/ui/back-link';
 import { MobileAppBar } from '@/components/ui/mobile-app-bar';
 import { useAuth } from '@/lib/auth';
 import { useLang } from '@/lib/lang-context';
@@ -147,11 +146,6 @@ export function NotificationsView({ lang: initialLang }: { lang: Lang }) {
                 }
             />
             <div className="hidden md:block">
-                <BackLink
-                    lang={lang}
-                    fallbackHref="/account"
-                    className="mb-4"
-                />
                 <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                     {tr(lang, 'notifications')}
                 </h1>

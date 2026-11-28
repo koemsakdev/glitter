@@ -14,7 +14,6 @@ import {
 import { EditOrderDetailsSheet } from '@/components/account/edit-order-details-sheet';
 import { PlaceCard } from '@/components/ui/place-card';
 import { OrderProgress } from '@/components/account/order-progress';
-import { BackLink } from '@/components/ui/back-link';
 import { MobileAppBar } from '@/components/ui/mobile-app-bar';
 import { ReceiptModal } from '@/components/account/receipt-modal';
 import { useAuth } from '@/lib/auth';
@@ -203,13 +202,6 @@ export function OrderDetailView({
                     title={tr(lang, 'orderDetails')}
                     fallbackHref="/account/orders"
                 />
-                <div className="hidden md:block">
-                    <BackLink
-                        lang={lang}
-                        fallbackHref="/account/orders"
-                        className="mb-6"
-                    />
-                </div>
                 <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-zinc-200 py-16 text-center dark:border-zinc-700">
                     <Package className="size-8 text-zinc-300 dark:text-zinc-600" />
                     <p className="text-sm text-zinc-400">
@@ -258,9 +250,8 @@ export function OrderDetailView({
                 }
             />
 
-            {/* Desktop back + download-receipt action. */}
-            <div className="mb-4 hidden items-center justify-between md:flex">
-                <BackLink lang={lang} fallbackHref="/account/orders" />
+            {/* Desktop download-receipt action. */}
+            <div className="mb-4 hidden items-center justify-end md:flex">
                 <button
                     type="button"
                     onClick={() => setReceiptOpen(true)}

@@ -26,7 +26,6 @@ import {
     Truck,
 } from 'lucide-react';
 import { UserAvatar } from '@/components/user-avatar';
-import { BackLink } from '@/components/ui/back-link';
 import { FacebookSignInButton } from '@/components/auth/facebook-sign-in-button';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
 import { ProfileEditSheet } from '@/components/auth/profile-edit-sheet';
@@ -219,12 +218,6 @@ export function AccountView({
 
     return (
         <div className="stagger mx-auto max-w-5xl px-4 pb-10 pt-4 md:pt-8">
-            <BackLink
-                lang={lang}
-                fallbackHref="/"
-                className="mb-4 max-md:hidden"
-            />
-
             <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:gap-6">
                 {/* ── Profile card (sticky on desktop) ─────────────────── */}
                 <aside className="space-y-4 lg:sticky lg:top-24">
@@ -530,9 +523,12 @@ export function AccountView({
                                     onClick={() =>
                                         setAddrModal({ editing: null })
                                     }
-                                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-(--brand)"
+                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-(--brand) px-3.5 text-xs font-semibold text-white shadow-sm shadow-(--brand)/30 transition-all hover:opacity-90 active:scale-95"
                                 >
-                                    <Plus className="size-3.5" />
+                                    <Plus
+                                        className="size-3.5"
+                                        strokeWidth={2.5}
+                                    />
                                     {tr(lang, 'addAddress')}
                                 </button>
                             }
@@ -596,7 +592,7 @@ export function AccountView({
                                             </span>
                                         }
                                         right={
-                                            <span className="flex shrink-0 items-center">
+                                            <span className="flex shrink-0 items-center gap-1.5">
                                                 <button
                                                     type="button"
                                                     onClick={() =>
@@ -608,7 +604,7 @@ export function AccountView({
                                                         lang,
                                                         'edit',
                                                     )}
-                                                    className="flex size-9 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-(--brand) dark:hover:bg-zinc-800"
+                                                    className="flex size-9 items-center justify-center rounded-full bg-zinc-100 text-zinc-600 transition-all hover:bg-(--brand)/12 hover:text-(--brand) active:scale-95 dark:bg-zinc-800 dark:text-zinc-300"
                                                 >
                                                     <Pencil className="size-4" />
                                                 </button>
@@ -621,7 +617,7 @@ export function AccountView({
                                                         lang,
                                                         'delete',
                                                     )}
-                                                    className="flex size-9 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
+                                                    className="flex size-9 items-center justify-center rounded-full bg-red-50 text-red-500 transition-all hover:bg-red-100 active:scale-95 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25"
                                                 >
                                                     <Trash2 className="size-4" />
                                                 </button>
@@ -785,7 +781,7 @@ function SectionHead({
     action?: React.ReactNode;
 }) {
     return (
-        <div className="flex items-end justify-between gap-3 px-4 pb-1.5">
+        <div className="flex min-h-8 items-center justify-between gap-3 pb-1.5 pl-4 pr-1">
             <h2 className="text-[12px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                 {title}
             </h2>

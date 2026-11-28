@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronRight, Package } from 'lucide-react';
-import { BackLink } from '@/components/ui/back-link';
 import { MobileAppBar } from '@/components/ui/mobile-app-bar';
 import { useAuth } from '@/lib/auth';
 import { formatPrice } from '@/lib/api';
@@ -63,7 +62,6 @@ export function OrdersView({ lang: initialLang }: { lang: Lang }) {
                 fallbackHref="/account"
             />
             <div className="hidden md:block">
-                <BackLink lang={lang} fallbackHref="/account" className="mb-4" />
                 <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
                     {tr(lang, 'myOrders')}
                 </h1>

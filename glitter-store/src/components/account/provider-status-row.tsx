@@ -48,7 +48,7 @@ export function ProviderStatusRow({
                         <button
                             type="button"
                             onClick={onDisconnect}
-                            className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                            className="h-8 shrink-0 rounded-full bg-red-50 px-3.5 text-xs font-semibold text-red-600 transition-all hover:bg-red-100 active:scale-95 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25"
                         >
                             {tr(lang, 'disconnect')}
                         </button>

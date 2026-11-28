@@ -60,7 +60,6 @@ import { useCart } from "@/lib/cart";
 import { cn } from "@/lib/utils";
 import { MapPicker } from "@/components/ui/map-picker";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
-import { BackLink } from "@/components/ui/back-link";
 import {
   Popover,
   PopoverContent,
@@ -74,8 +73,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { LanguageToggle } from "@/components/language-toggle";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { AddressForm } from "@/components/checkout/address-form";
 import { Section } from "@/components/checkout/section";
 import { MethodCard } from "@/components/checkout/method-card";
@@ -798,9 +795,6 @@ export function CheckoutForm({
   if (items.length === 0) {
     return (
       <div className="flex min-h-screen flex-col">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-8 max-md:hidden">
-          <BackLink lang={lang} fallbackHref="/products" />
-        </div>
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
           {/* layered icon */}
           <div className="relative flex size-28 items-center justify-center">
@@ -1322,21 +1316,6 @@ export function CheckoutForm({
   return (
     <div className="min-h-screen">
       <div className="mx-auto max-w-6xl px-4 pb-28 pt-4 md:pt-8 lg:pb-12">
-        {/* App-style header bar: back (left) · title (centre) · clear-all
-                (right). Sticks to the top on mobile so it stays in view. */}
-        <div className="relative mb-6 flex items-center justify-between gap-2 max-md:hidden">
-          <BackLink lang={lang} fallbackHref="/products" />
-          {/* Dead-centre title, like a native app bar */}
-          <h1 className="pointer-events-none absolute left-1/2 max-w-[46%] -translate-x-1/2 truncate text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 block md:hidden">
-            {tr(lang, "checkout")}
-          </h1>
-          {/* Language + theme — mobile only (desktop uses the store header) */}
-          <div className="flex items-center gap-1.5 md:hidden">
-            <LanguageToggle lang={lang} />
-            <ThemeToggle />
-          </div>
-        </div>
-
         {/* Desktop heading + progress stepper */}
         <div className="mb-2 hidden items-end justify-between gap-6 md:flex">
           <div>
