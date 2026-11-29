@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -24,6 +25,8 @@ import { Roles, RequirePermission } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ImageOptimizationService } from '../common/services/image-optimization.service';
 import { createDiskStorage } from '../common/helpers/multer.helper';
+import { DeleteImagesDto } from './dto/delete-images.dto';
+import { MediaUsageService, type MediaItem } from './media-usage.service';
 
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -58,36 +61,35 @@ interface UploadResult {
 @UseGuards(RolesGuard)
 @Controller('uploads')
 export class UploadsController {
-  constructor(private readonly optimizer: ImageOptimizationService) {}
+  constructor(
+    private readonly optimizer: ImageOptimizationService,
+    private readonly media: MediaUsageService,
+  ) {}
 
-  /** List previously uploaded images (most recent first) for re-use pickers. */
+  /**
+   * List previously uploaded images (newest first) for re-use pickers, with
+   * whether each is used in the shop and a content hash to spot duplicates.
+   */
   @Roles('admin')
   @RequirePermission('products.edit', 'catalog.manage', 'storefront.manage')
   @Get('images')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'List previously uploaded images (admin only)' })
-  async listImages(): Promise<{ data: { url: string; name: string }[] }> {
-    let names: string[] = [];
-    try {
-      names = await fs.readdir(UPLOAD_DIR);
-    } catch {
-      return { data: [] };
-    }
-    const withTimes = await Promise.all(
-      names
-        .filter((n) => /\.(webp|jpe?g|png|avif)$/i.test(n))
-        .map(async (name) => {
-          const stat = await fs
-            .stat(path.join(UPLOAD_DIR, name))
-            .catch(() => null);
-          return stat ? { name, mtime: stat.mtimeMs } : null;
-        }),
-    );
-    const data = withTimes
-      .filter((f): f is { name: string; mtime: number } => f !== null)
-      .sort((a, b) => b.mtime - a.mtime)
-      .map((f) => ({ url: `/upload/uploads/${f.name}`, name: f.name }));
-    return { data };
+  async listImages(): Promise<{ data: MediaItem[] }> {
+    return { data: await this.media.list() };
+  }
+
+  /**
+   * Delete uploaded images that aren't used anywhere. Images in use are
+   * always skipped (re-checked on the server).
+   */
+  @Roles('admin')
+  @RequirePermission('storefront.manage')
+  @Post('images/delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete unused uploaded images (admin only)' })
+  async deleteImages(@Body() dto: DeleteImagesDto) {
+    return { data: await this.media.remove(dto.names) };
   }
 
   /**

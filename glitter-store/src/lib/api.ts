@@ -10,6 +10,7 @@ import type {
     ProductAvailability,
     Review,
     ReviewSummary,
+    FeaturedReview,
 } from './types';
 import {
     DEFAULT_STORE_CONFIG,
@@ -292,6 +293,19 @@ export async function getProductReviews(
         );
     } catch {
         return { data: [], summary: { average: 0, count: 0 } };
+    }
+}
+
+/** Home-page testimonials: newest approved 4–5★ reviews with a comment. */
+export async function getFeaturedReviews(limit = 6): Promise<FeaturedReview[]> {
+    try {
+        const res = await apiGet<{ data: FeaturedReview[] }>(
+            `/api/reviews/featured?limit=${limit}`,
+            120,
+        );
+        return res.data ?? [];
+    } catch {
+        return [];
     }
 }
 

@@ -193,6 +193,22 @@ export interface Banner {
     buttonLabelKm: string | null;
 }
 
+/** A testimonial for the home page: an approved 4–5★ review + its product. */
+export interface FeaturedReview {
+    id: string;
+    reviewerName: string;
+    reviewerImageUrl: string | null;
+    rating: number;
+    commentEn: string | null;
+    commentKm: string | null;
+    verifiedPurchase: boolean;
+    productNameEn: string | null;
+    productNameKm: string | null;
+    productSlug: string | null;
+    productImageUrl: string | null;
+    createdAt: string;
+}
+
 export interface Review {
     id: string;
     reviewerName: string;

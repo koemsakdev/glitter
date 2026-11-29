@@ -61,6 +61,17 @@ export class ReviewsController {
     );
   }
 
+  @Get('featured')
+  @HttpCode(HttpStatus.OK)
+  @Public()
+  @ApiOperation({
+    summary:
+      'Storefront testimonials: newest approved 4–5★ reviews with a comment',
+  })
+  async findFeatured(@Query('limit') limit = '8') {
+    return this.reviewsService.findFeatured(parseInt(limit, 10) || 8);
+  }
+
   @Get('product/:productId')
   @HttpCode(HttpStatus.OK)
   @Public()

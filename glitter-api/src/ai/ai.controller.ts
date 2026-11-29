@@ -22,6 +22,7 @@ import {
 } from './dto/generate-brand-info.dto';
 
 import { GenerateProductInfoDto } from './dto/generate-product-info.dto';
+import { GenerateAboutDto } from './dto/generate-about.dto';
 
 interface GenerateInfoResponse {
   data: {
@@ -76,6 +77,19 @@ export class AiController {
       dto.language ?? 'en',
     );
     return { data: { value, field: dto.field } };
+  }
+
+  /**
+   * Draft the storefront About content (headline, story, highlights in EN+KM)
+   * POST /ai/about
+   */
+  @RequirePermission('storefront.manage')
+  @Post('about')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Draft the About us content with AI' })
+  @ApiBody({ type: GenerateAboutDto })
+  async generateAbout(@Body() dto: GenerateAboutDto) {
+    return { data: await this.aiService.generateAbout(dto) };
   }
 
   @RequirePermission('products.edit')

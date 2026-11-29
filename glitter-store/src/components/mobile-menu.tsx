@@ -109,7 +109,9 @@ export function MobileMenu({
             </SheetTrigger>
             <SheetContent
                 hideClose
-                className="w-[86%] max-w-sm gap-0 bg-zinc-100 p-0 dark:bg-zinc-950"
+                // Opening by tap shouldn't paint a focus ring on the × button.
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                className="w-[86%] max-w-sm gap-0 bg-zinc-100 p-0 max-[359px]:w-[94%] dark:bg-zinc-950"
             >
                 {/* Header: shop + close */}
                 <div className="flex items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
@@ -142,7 +144,7 @@ export function MobileMenu({
                     </SheetClose>
                 </div>
 
-                <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-1">
+                <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-1">
                     {/* Profile */}
                     {user ? (
                         <SheetClose asChild>
@@ -205,33 +207,51 @@ export function MobileMenu({
                         </div>
                     )}
 
-                    {/* Quick shortcuts */}
-                    <div className="grid grid-cols-4 gap-2">
-                        {shortcuts.map(({ href, label, Icon, count }) => (
-                            <SheetClose asChild key={href}>
-                                <Link
-                                    href={href}
-                                    className={cn(
-                                        groupCard,
-                                        'flex flex-col items-center gap-1.5 px-1 py-3 transition-transform active:scale-[0.96]',
-                                        isActive(href) &&
-                                            'ring-2 ring-(--brand)/40',
-                                    )}
-                                >
-                                    <span className="relative flex size-10 items-center justify-center rounded-full bg-(--brand)/12 text-(--brand)">
-                                        <Icon className="size-5" />
-                                        {!!count && (
-                                            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-(--brand) px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
-                                                {count > 99 ? '99+' : count}
-                                            </span>
-                                        )}
-                                    </span>
-                                    <span className="w-full truncate text-center text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
-                                        {label}
-                                    </span>
-                                </Link>
-                            </SheetClose>
-                        ))}
+                    {/* Quick shortcuts — one card, four columns (fits narrow phones) */}
+                    <div
+                        className={cn(
+                            groupCard,
+                            'grid grid-cols-4 px-1 py-2.5',
+                        )}
+                    >
+                        {shortcuts.map(({ href, label, Icon, count }) => {
+                            const on = isActive(href);
+                            return (
+                                <SheetClose asChild key={href}>
+                                    <Link
+                                        href={href}
+                                        aria-current={on ? 'page' : undefined}
+                                        className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-0.5 py-1.5 transition-transform active:scale-95"
+                                    >
+                                        <span
+                                            className={cn(
+                                                'relative flex size-10 items-center justify-center rounded-full max-[359px]:size-9',
+                                                on
+                                                    ? 'bg-(--brand) text-white'
+                                                    : 'bg-(--brand)/12 text-(--brand)',
+                                            )}
+                                        >
+                                            <Icon className="size-5 max-[359px]:size-[18px]" />
+                                            {!!count && (
+                                                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-(--brand) px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-zinc-900">
+                                                    {count > 99 ? '99+' : count}
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                'w-full truncate text-center text-[11px] font-medium',
+                                                on
+                                                    ? 'text-(--brand)'
+                                                    : 'text-zinc-700 dark:text-zinc-300',
+                                            )}
+                                        >
+                                            {label}
+                                        </span>
+                                    </Link>
+                                </SheetClose>
+                            );
+                        })}
                     </div>
 
                     {/* Store pages */}

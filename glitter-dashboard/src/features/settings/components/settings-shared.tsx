@@ -315,6 +315,8 @@ export function BilingualField({
     onKm,
     textarea,
     maxLength,
+    hint,
+    rows = 2,
 }: {
     label: string;
     en: string;
@@ -323,19 +325,26 @@ export function BilingualField({
     onKm: (v: string) => void;
     textarea?: boolean;
     maxLength?: number;
+    /** Short helper text under the label. */
+    hint?: string;
+    /** Textarea height (default 2 rows). */
+    rows?: number;
 }) {
     const fieldClass =
         'rounded-lg shadow-none focus-visible:outline-none focus-visible:ring-0 focus-visible:border-pink-500 dark:focus-visible:border-pink-800';
     return (
         <div className="space-y-1.5">
             <label className="text-sm font-medium">{label}</label>
+            {hint && (
+                <p className="-mt-1 text-xs text-muted-foreground">{hint}</p>
+            )}
             <div className="grid gap-2 sm:grid-cols-2">
                 <div>
                     {textarea ? (
                         <Textarea
                             value={en}
                             onChange={(e) => onEn(e.target.value)}
-                            rows={2}
+                            rows={rows}
                             maxLength={maxLength}
                             placeholder="English"
                             className={fieldClass}
@@ -363,7 +372,7 @@ export function BilingualField({
                         <Textarea
                             value={km}
                             onChange={(e) => onKm(e.target.value)}
-                            rows={2}
+                            rows={rows}
                             maxLength={maxLength}
                             placeholder="ខ្មែរ"
                             className={fieldClass}

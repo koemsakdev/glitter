@@ -26,6 +26,22 @@ export async function uploadImage(
 export interface UploadedImage {
     url: string;
     name: string;
+    /** File size in bytes. */
+    size?: number;
+    /** Content hash — identical uploads share it. */
+    hash?: string;
+    /** Used somewhere in the shop (banners, settings, orders…). */
+    inUse?: boolean;
+}
+
+/** Delete uploads that aren't used; the server skips anything in use. */
+export async function deleteUploadedImages(
+    names: string[],
+): Promise<{ deleted: string[]; skipped: string[]; freedBytes: number }> {
+    const { data } = await apiClient.post<{
+        data: { deleted: string[]; skipped: string[]; freedBytes: number };
+    }>('/api/uploads/images/delete', { names });
+    return data.data;
 }
 
 /** List previously uploaded images (most recent first) for re-use pickers. */

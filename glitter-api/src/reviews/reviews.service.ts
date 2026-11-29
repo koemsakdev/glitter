@@ -14,6 +14,7 @@ import {
   ReviewDetailResponse,
   ReviewListResponse,
   ReviewResponse,
+  FeaturedReviewResponse,
 } from './types/review-response.type';
 
 @Injectable()
@@ -126,6 +127,40 @@ export class ReviewsService {
     return {
       data: reviews.map((r) => this.toResponse(r)),
       total,
+    };
+  }
+
+  /**
+   * Storefront testimonials: the newest approved 4–5★ reviews that have a
+   * written comment, with the product they're about.
+   */
+  async findFeatured(limit = 8): Promise<{ data: FeaturedReviewResponse[] }> {
+    const take = Math.min(Math.max(limit, 1), 20);
+    const reviews = await this.reviewRepo
+      .createQueryBuilder('r')
+      .leftJoinAndSelect('r.user', 'user')
+      .leftJoinAndSelect('r.product', 'product')
+      .leftJoinAndSelect('product.images', 'image')
+      .where('r.status = :status', { status: 'approved' })
+      .andWhere('r.rating >= 4')
+      .andWhere(
+        "(COALESCE(r.comment_en, '') <> '' OR COALESCE(r.comment_km, '') <> '')",
+      )
+      .orderBy('r.createdAt', 'DESC')
+      .take(take)
+      .getMany();
+    return {
+      data: reviews.map((r) => {
+        const imgs = r.product?.images ?? [];
+        const primary =
+          imgs.find((i) => i.imageType === 'primary') ?? imgs[0] ?? null;
+        return {
+          ...this.toResponse(r),
+          productNameKm: r.product?.nameKm ?? null,
+          productSlug: r.product?.slug ?? null,
+          productImageUrl: primary?.imageUrl ?? null,
+        };
+      }),
     };
   }
 

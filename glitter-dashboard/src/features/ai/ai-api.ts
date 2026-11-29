@@ -16,6 +16,28 @@ export interface GenerateCategoryInfoRequest {
   language?: AiLanguage;
 }
 
+/** AI draft of the storefront About content (stats are never invented). */
+export interface AboutDraft {
+  headlineEn: string;
+  headlineKm: string;
+  storyEn: string;
+  storyKm: string;
+  highlights: Array<{
+    icon: string;
+    titleEn: string;
+    titleKm: string;
+    textEn: string;
+    textKm: string;
+  }>;
+}
+
+export interface GenerateAboutRequest {
+  shopName: string;
+  notes: string;
+  categories?: string[];
+  branches?: string[];
+}
+
 export interface GenerateInfoResponse {
   value: string;
   field: string;
@@ -26,6 +48,14 @@ interface ApiEnvelope<T> {
 }
 
 export const aiApi = {
+  async generateAbout(request: GenerateAboutRequest): Promise<AboutDraft> {
+    const { data } = await apiClient.post<ApiEnvelope<AboutDraft>>(
+        '/api/ai/about',
+        request,
+    );
+    return data.data;
+  },
+
   async generateBrandInfo(
       request: GenerateBrandInfoRequest,
   ): Promise<GenerateInfoResponse> {

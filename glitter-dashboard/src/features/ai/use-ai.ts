@@ -1,6 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { aiApi } from './ai-api';
 
+export function useGenerateAbout() {
+    return useMutation({
+        mutationFn: aiApi.generateAbout,
+    });
+}
+
 export function useGenerateBrandInfo() {
     return useMutation({
         mutationFn: aiApi.generateBrandInfo,

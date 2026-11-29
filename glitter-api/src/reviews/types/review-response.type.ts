@@ -18,6 +18,13 @@ export interface ReviewResponse {
   createdAt: Date;
 }
 
+/** A testimonial for the storefront home page. */
+export interface FeaturedReviewResponse extends ReviewResponse {
+  productNameKm: string | null;
+  productSlug: string | null;
+  productImageUrl: string | null;
+}
+
 export interface ReviewSummary {
   average: number;
   count: number;

@@ -35,6 +35,31 @@ interface GeminiResponse {
 }
 
 type EntityKind = 'brand' | 'category' | 'product';
+
+/** Highlight icons the storefront/dashboard know how to draw. */
+const ABOUT_ICONS = [
+  'truck',
+  'shield',
+  'heart',
+  'star',
+  'gem',
+  'gift',
+  'headphones',
+];
+
+export interface AboutDraft {
+  headlineEn: string;
+  headlineKm: string;
+  storyEn: string;
+  storyKm: string;
+  highlights: Array<{
+    icon: string;
+    titleEn: string;
+    titleKm: string;
+    textEn: string;
+    textKm: string;
+  }>;
+}
 type AllFields = AiBrandField | AiCategoryField | AiProductField;
 
 interface PromptContext {
@@ -114,6 +139,7 @@ export class AiService {
     model: string,
     prompt: string,
     apiKey: string,
+    json = false,
   ): Promise<string> {
     let lastError: Error | null = null;
 
@@ -123,7 +149,7 @@ export class AiService {
         this.logger.log(`Retry ${attempt}/${MAX_RETRIES} for model "${model}"`);
       }
       try {
-        return await this.callGemini(model, prompt, apiKey);
+        return await this.callGemini(model, prompt, apiKey, json);
       } catch (error) {
         lastError = error as Error;
         const status = (error as { statusCode?: number }).statusCode;
@@ -143,6 +169,7 @@ export class AiService {
     model: string,
     prompt: string,
     apiKey: string,
+    json = false,
   ): Promise<string> {
     const url = `${GEMINI_BASE_URL}/${model}:generateContent`;
 
@@ -157,9 +184,10 @@ export class AiService {
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 1000,
+            temperature: json ? 0.6 : 0.2,
+            maxOutputTokens: json ? 3000 : 1000,
             thinkingConfig: { thinkingBudget: 0 },
+            ...(json ? { responseMimeType: 'application/json' } : {}),
           },
         }),
       });
@@ -187,6 +215,98 @@ export class AiService {
       throw new BadGatewayException('AI service returned an empty response');
     }
     return text;
+  }
+
+  /**
+   * Draft the storefront About content from the owner's notes: headline +
+   * story in English and Khmer, and 3 "why shop with us" highlights. It never
+   * writes stats — numbers must come from the owner.
+   */
+  async generateAbout(input: {
+    shopName: string;
+    notes: string;
+    categories?: string[];
+    branches?: string[];
+  }): Promise<AboutDraft> {
+    const apiKey = process.env.GOOGLE_API_KEY;
+    if (!apiKey) {
+      throw new InternalServerErrorException(
+        'GOOGLE_API_KEY is not configured on the server',
+      );
+    }
+    const facts = [
+      `Shop name: ${input.shopName}`,
+      `Owner's description: ${input.notes}`,
+      input.categories?.length
+        ? `Product categories: ${input.categories.join(', ')}`
+        : '',
+      input.branches?.length
+        ? `Store locations: ${input.branches.join('; ')}`
+        : '',
+      'Customers can buy online as a guest or with an account, pay by KHQR or cash, and get delivery or pick up in store.',
+    ].filter(Boolean);
+    const prompt = [
+      'You write the "About us" content for a small online fashion & accessories shop in Cambodia.',
+      'Use ONLY the facts below. Do not invent numbers, years, awards, or claims that are not in the facts.',
+      ...facts,
+      '',
+      'Return JSON with exactly these keys:',
+      '{"headlineEn": string, "headlineKm": string, "storyEn": string, "storyKm": string,',
+      ' "highlights": [{"icon": string, "titleEn": string, "titleKm": string, "textEn": string, "textKm": string}]}',
+      '- headline: a short, warm title (max 8 words), no quotes, no trailing period.',
+      '- story: 2 to 4 friendly sentences in plain language about what the shop sells, who it is for and how to shop.',
+      '- highlights: exactly 3 reasons to shop here, each with a 2-4 word title and one short sentence.',
+      `- icon must be one of: ${ABOUT_ICONS.join(', ')}.`,
+      '- The Khmer (Km) fields must be natural Khmer (ភាសាខ្មែរ), not a word-for-word translation, and must not contain English words except the shop name, brand names and KHQR.',
+    ].join('\n');
+
+    let lastError: Error | null = null;
+    for (const model of GEMINI_MODELS) {
+      try {
+        const text = await this.callWithRetry(model, prompt, apiKey, true);
+        return this.parseAboutDraft(text);
+      } catch (error) {
+        lastError = error as Error;
+        this.logger.warn(
+          `About draft with "${model}" failed: ${lastError.message}. Trying next.`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      lastError?.message ??
+        'AI service is currently unavailable. Please try again in a moment.',
+    );
+  }
+
+  /** Validate the model's JSON so the dashboard always gets a clean draft. */
+  private parseAboutDraft(text: string): AboutDraft {
+    const raw = text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```$/, '');
+    const j = JSON.parse(raw) as Partial<AboutDraft>;
+    const str = (v: unknown, max: number) =>
+      typeof v === 'string' ? v.trim().slice(0, max) : '';
+    const draft: AboutDraft = {
+      headlineEn: str(j.headlineEn, 120),
+      headlineKm: str(j.headlineKm, 160),
+      storyEn: str(j.storyEn, 1200),
+      storyKm: str(j.storyKm, 1600),
+      highlights: (Array.isArray(j.highlights) ? j.highlights : [])
+        .slice(0, 3)
+        .map((h) => ({
+          icon: ABOUT_ICONS.includes(h?.icon) ? h.icon : 'star',
+          titleEn: str(h?.titleEn, 60),
+          titleKm: str(h?.titleKm, 90),
+          textEn: str(h?.textEn, 200),
+          textKm: str(h?.textKm, 300),
+        }))
+        .filter((h) => h.titleEn),
+    };
+    if (!draft.headlineEn || !draft.storyEn) {
+      throw new BadGatewayException('AI returned an incomplete draft');
+    }
+    return draft;
   }
 
   private sleep(ms: number): Promise<void> {
