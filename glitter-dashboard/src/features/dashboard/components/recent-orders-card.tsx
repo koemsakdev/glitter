@@ -93,7 +93,7 @@ export function RecentOrdersCard({ orders }: { orders: RecentOrder[] }) {
                                         <p className="truncate text-xs text-muted-foreground">
                                             {o.customerName ||
                                                 t('dashboard.recentOrders.guest')}{' '}
-                                            · {timeAgo(o.createdAt, language)}
+                                            - {timeAgo(o.createdAt, language)}
                                         </p>
                                     </div>
                                     <span className="shrink-0 text-sm font-semibold tabular-nums">

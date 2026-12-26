@@ -229,9 +229,9 @@ export function DeliveryConfigCard({
                         key={m.id}
                         iconUrl={m.iconUrl}
                         title={m.nameEn || m.nameKm || m.id}
-                        subtitle={`${regionName(m.regionId)} · ${t(
+                        subtitle={`${regionName(m.regionId)} - ${t(
                             METHOD_TYPE_LABEL[m.type],
-                        )} · ${t(RULE_LABEL[m.payment])} · $${m.fee}`}
+                        )} - ${t(RULE_LABEL[m.payment])} - $${m.fee}`}
                         enabled={m.enabled}
                         onToggle={(v) => patchMethod(m.id, { enabled: v })}
                         onEdit={() => setMethodDialog({ editing: m })}

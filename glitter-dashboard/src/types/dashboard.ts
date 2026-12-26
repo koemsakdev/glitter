@@ -33,7 +33,30 @@ export interface DashboardStats {
     ordersByStatus: OrdersByStatus;
     salesSeries: SalesPoint[];
     recentOrders: RecentOrder[];
+    /** Sales rung up per staff member in the period (top 6). */
+    staffSales?: StaffSale[];
+    /** Revenue + orders per branch in the period. */
+    salesByBranch?: {
+        branchId: string;
+        name: string;
+        orders: number;
+        revenue: number;
+    }[];
+    /** Online vs in-store split in the period. */
+    salesBySource?: {
+        source: 'online' | 'in_store';
+        orders: number;
+        revenue: number;
+    }[];
     range: DashboardRange;
+}
+
+export interface StaffSale {
+    id: string;
+    name: string;
+    role: string;
+    orders: number;
+    revenue: number;
 }
 
 export type SalesGranularity = 'day' | 'week' | 'month';
@@ -52,6 +75,10 @@ export interface SalesSummary {
     prevOrders: number;
     pendingOrders: number;
     customers: number;
+    /** Most recent real sale (any date), ISO — null if none yet. */
+    lastSaleAt?: string | null;
+    /** Checkouts in the period that expired unpaid (not counted as sales). */
+    abandonedCheckouts?: number;
 }
 
 export interface OrdersByStatus {

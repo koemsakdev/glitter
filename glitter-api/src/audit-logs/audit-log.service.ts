@@ -18,7 +18,6 @@ import { ColorEntity } from '../colors/entities/color.entity';
 import { BadgeEntity } from '../badges/entities/badge.entity';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { BannerEntity } from '../banners/entities/banner.entity';
-import { AdvertisementEntity } from '../advertisements/entities/advertisement.entity';
 import { PageEntity } from '../pages/entities/page.entity';
 import { MenuItemEntity } from '../menu/entities/menu-item.entity';
 import { ReviewEntity } from '../reviews/entities/review.entity';
@@ -44,7 +43,6 @@ export const LABELS: Record<
   badges: { target: BadgeEntity, field: 'nameEn' },
   orders: { target: OrderEntity, field: 'orderNumber' },
   banners: { target: BannerEntity, field: 'titleEn' },
-  advertisements: { target: AdvertisementEntity, field: 'titleEn' },
   pages: { target: PageEntity, field: 'titleEn' },
   menu: { target: MenuItemEntity, field: 'labelEn' },
   reviews: { target: ReviewEntity, field: 'titleEn' },
@@ -184,7 +182,7 @@ export function moduleOf(entity: string): string {
     branches: 'settings',
     'app-settings': 'settings',
     banners: 'storefront',
-    advertisements: 'storefront',
+    advertisements: 'storefront', // removed feature; kept so old log rows still group
     pages: 'storefront',
     menu: 'storefront',
     'payment-config': 'settings',
@@ -664,7 +662,7 @@ export class AuditLogService {
         for (const r of rows) {
           const name =
             target === 'product-variants'
-              ? [r.variantSku, r.size, r.color].filter(Boolean).join(' · ')
+              ? [r.variantSku, r.size, r.color].filter(Boolean).join(' - ')
               : (r[c.field] as string | null);
           if (name) refs[String(r.id)] = String(name);
         }
@@ -679,7 +677,7 @@ export class AuditLogService {
         (cfg && record ? (record[cfg.field] as string | null) : null) ??
         // Untitled reviews: "★4 by Dara"
         (entity === 'reviews' && record
-          ? `★${String(record.rating)} · ${String(record.reviewerName)}`
+          ? `★${String(record.rating)} - ${String(record.reviewerName)}`
           : null) ??
         [...logs].reverse().find((l) => l.label)?.label ??
         null,

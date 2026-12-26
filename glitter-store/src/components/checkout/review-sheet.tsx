@@ -134,7 +134,7 @@ export function ReviewSheet({
                                 {regionName ? (
                                     <span className="font-normal text-zinc-500 dark:text-zinc-400">
                                         {' '}
-                                        · {regionName}
+                                        - {regionName}
                                     </span>
                                 ) : null}
                             </p>

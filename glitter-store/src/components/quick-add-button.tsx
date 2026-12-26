@@ -70,7 +70,7 @@ export function QuickAddButton({
                 variantLabel:
                     [firstInStock.size, firstInStock.color]
                         .filter(Boolean)
-                        .join(' · ') || firstInStock.variantSku,
+                        .join(' - ') || firstInStock.variantSku,
                 colorHex: firstInStock.colorHex,
                 unitPrice: firstInStock.effectivePrice ?? product.price,
             },

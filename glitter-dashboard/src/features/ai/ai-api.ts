@@ -38,6 +38,26 @@ export interface GenerateAboutRequest {
   branches?: string[];
 }
 
+/** AI draft of the home page headline text (Editorial / Minimal layouts). */
+export interface HeroDraft {
+  titleEn: string;
+  titleKm: string;
+  subtitleEn: string;
+  subtitleKm: string;
+  ctaEn: string;
+  ctaKm: string;
+}
+
+export type HeroTone = 'elegant' | 'friendly' | 'bold' | 'playful';
+
+export interface GenerateHeroRequest {
+  shopName: string;
+  layout: 'editorial' | 'minimal';
+  tone: HeroTone;
+  notes?: string;
+  categories?: string[];
+}
+
 export interface GenerateInfoResponse {
   value: string;
   field: string;
@@ -51,6 +71,14 @@ export const aiApi = {
   async generateAbout(request: GenerateAboutRequest): Promise<AboutDraft> {
     const { data } = await apiClient.post<ApiEnvelope<AboutDraft>>(
         '/api/ai/about',
+        request,
+    );
+    return data.data;
+  },
+
+  async generateHero(request: GenerateHeroRequest): Promise<HeroDraft> {
+    const { data } = await apiClient.post<ApiEnvelope<HeroDraft>>(
+        '/api/ai/hero',
         request,
     );
     return data.data;

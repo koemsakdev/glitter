@@ -51,5 +51,5 @@ export function StockHint({
         parts.push(tr(lang, 'stockInCart').replace('{n}', String(inCart)));
     }
     if (parts.length === 0) return null;
-    return <StockChip tone="amber">{parts.join(' · ')}</StockChip>;
+    return <StockChip tone="amber">{parts.join(' - ')}</StockChip>;
 }

@@ -44,6 +44,7 @@ import { ImageLibraryDialog } from '@/features/settings/components/image-library
 import {
     BilingualField,
     inputClass,
+    SettingsPageHeader,
 } from '@/features/settings/components/settings-shared';
 import { STORE_URL } from '@/features/settings/components/store-phone-preview';
 import {
@@ -240,26 +241,21 @@ export default function AboutSettingsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h2 className="text-lg font-semibold">
-                        {t('settings.about.title')}
-                    </h2>
-                    <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
-                        <Info className="mt-0.5 size-4 shrink-0" />
-                        {t('settings.about.where')}
-                    </p>
-                </div>
-                <a
-                    href={`${STORE_URL}/about`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium shadow-xs transition-colors hover:border-pink-300 hover:text-pink-600"
-                >
-                    <ExternalLink className="size-4" />
-                    {t('settings.about.viewOnStore')}
-                </a>
-            </div>
+            <SettingsPageHeader
+                title={t('settings.about.title')}
+                description={t('settings.about.where')}
+                action={
+                    <a
+                        href={`${STORE_URL}/about`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-9 items-center gap-2 rounded-lg border bg-background px-3 text-sm font-medium shadow-xs transition-colors hover:border-pink-300 hover:text-pink-600"
+                    >
+                        <ExternalLink className="size-4" />
+                        {t('settings.about.viewOnStore')}
+                    </a>
+                }
+            />
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
                 {/* ───────────── Editor ───────────── */}
@@ -925,7 +921,7 @@ function StoryPreview({
                     </ul>
                 )}
                 <p className="mt-4 text-[10px] text-muted-foreground">
-                    {shopName} · {t('settings.about.previewNote')}
+                    {shopName} - {t('settings.about.previewNote')}
                 </p>
             </div>
         </section>
@@ -983,7 +979,7 @@ function StatEditor({
                     />
                 </Field>
                 <Field
-                    label={`${t('settings.about.statLabel')} · EN`}
+                    label={`${t('settings.about.statLabel')} - EN`}
                     hint={t('settings.about.statLabelHint')}
                 >
                     <Input
@@ -995,7 +991,7 @@ function StatEditor({
                         className={inputClass}
                     />
                 </Field>
-                <Field label={`${t('settings.about.statLabel')} · KM`}>
+                <Field label={`${t('settings.about.statLabel')} - KM`}>
                     <Input
                         value={labelKm}
                         onChange={(e) => setLabelKm(e.target.value)}
@@ -1074,7 +1070,7 @@ function HighlightEditor({
                     </div>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label={`${t('settings.about.highlightTitle')} · EN`}>
+                    <Field label={`${t('settings.about.highlightTitle')} - EN`}>
                         <Input
                             autoFocus
                             value={titleEn}
@@ -1084,7 +1080,7 @@ function HighlightEditor({
                             className={inputClass}
                         />
                     </Field>
-                    <Field label={`${t('settings.about.highlightTitle')} · KM`}>
+                    <Field label={`${t('settings.about.highlightTitle')} - KM`}>
                         <Input
                             value={titleKm}
                             onChange={(e) => setTitleKm(e.target.value)}
@@ -1093,7 +1089,7 @@ function HighlightEditor({
                             className={inputClass}
                         />
                     </Field>
-                    <Field label={`${t('settings.about.highlightText')} · EN`}>
+                    <Field label={`${t('settings.about.highlightText')} - EN`}>
                         <Textarea
                             value={textEn}
                             onChange={(e) => setTextEn(e.target.value)}
@@ -1103,7 +1099,7 @@ function HighlightEditor({
                             className="rounded-lg shadow-none focus-visible:border-pink-500 focus-visible:ring-0"
                         />
                     </Field>
-                    <Field label={`${t('settings.about.highlightText')} · KM`}>
+                    <Field label={`${t('settings.about.highlightText')} - KM`}>
                         <Textarea
                             value={textKm}
                             onChange={(e) => setTextKm(e.target.value)}

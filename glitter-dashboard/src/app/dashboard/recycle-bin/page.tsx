@@ -37,7 +37,6 @@ const TYPES: Record<string, TranslationKey> = {
     branches: 'activity.entity.branches',
     vouchers: 'activity.entity.vouchers',
     banners: 'activity.entity.banners',
-    advertisements: 'activity.entity.ads',
     pages: 'activity.entity.pages',
     menu: 'activity.entity.menu',
     reviews: 'activity.entity.reviews',

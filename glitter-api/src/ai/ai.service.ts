@@ -47,6 +47,22 @@ const ABOUT_ICONS = [
   'headphones',
 ];
 
+export interface HeroDraft {
+  titleEn: string;
+  titleKm: string;
+  subtitleEn: string;
+  subtitleKm: string;
+  ctaEn: string;
+  ctaKm: string;
+}
+
+const HERO_TONE_HINT: Record<string, string> = {
+  elegant: 'elegant and refined, like a premium fashion magazine',
+  friendly: 'warm, simple and welcoming',
+  bold: 'confident, short and punchy',
+  playful: 'fun and light-hearted, but still classy',
+};
+
 export interface AboutDraft {
   headlineEn: string;
   headlineKm: string;
@@ -276,6 +292,94 @@ export class AiService {
       lastError?.message ??
         'AI service is currently unavailable. Please try again in a moment.',
     );
+  }
+
+  /**
+   * Draft the home page headline, subtitle and button label (EN + KM) for the
+   * Editorial / Minimal layouts. The owner's notes are optional, so a shop
+   * with no ideas yet still gets good text from its name and categories.
+   */
+  async generateHero(input: {
+    shopName: string;
+    layout: 'editorial' | 'minimal';
+    tone: string;
+    notes?: string;
+    categories?: string[];
+  }): Promise<HeroDraft> {
+    const apiKey = process.env.GOOGLE_API_KEY;
+    if (!apiKey) {
+      throw new InternalServerErrorException(
+        'GOOGLE_API_KEY is not configured on the server',
+      );
+    }
+    const facts = [
+      `Shop name: ${input.shopName}`,
+      input.categories?.length
+        ? `What it sells: ${input.categories.join(', ')}`
+        : '',
+      input.notes?.trim() ? `Owner's note: ${input.notes.trim()}` : '',
+    ].filter(Boolean);
+    const prompt = [
+      'You write the main headline at the top of the home page of a small online fashion & accessories shop in Cambodia.',
+      input.layout === 'minimal'
+        ? 'The page is minimal: a centred headline with a search box under it.'
+        : 'The page is magazine style: a big headline next to product photos, with one button.',
+      `Tone: ${HERO_TONE_HINT[input.tone] ?? HERO_TONE_HINT.friendly}.`,
+      'Use ONLY these facts. Do not invent discounts, numbers, years or awards.',
+      ...facts,
+      '',
+      'Return JSON with exactly these keys:',
+      '{"titleEn": string, "titleKm": string, "subtitleEn": string, "subtitleKm": string, "ctaEn": string, "ctaKm": string}',
+      '- title: 3 to 7 words, catchy, no quotes, no trailing period. Do not just repeat the shop name.',
+      '- subtitle: one short sentence (max 20 words) telling shoppers what they will find.',
+      '- cta: a 1 to 3 word button label that invites shopping.',
+      '- The Khmer (Km) fields must be natural Khmer (ភាសាខ្មែរ), not a word-for-word translation, and must not contain English words except the shop name and brand names.',
+      '- Each time, write a fresh variation.',
+    ].join('\n');
+
+    let lastError: Error | null = null;
+    for (const model of GEMINI_MODELS) {
+      try {
+        const text = await this.callWithRetry(model, prompt, apiKey, true);
+        return this.parseHeroDraft(text);
+      } catch (error) {
+        lastError = error as Error;
+        this.logger.warn(
+          `Hero draft with "${model}" failed: ${lastError.message}. Trying next.`,
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      lastError?.message ??
+        'AI service is currently unavailable. Please try again in a moment.',
+    );
+  }
+
+  private parseHeroDraft(text: string): HeroDraft {
+    const raw = text
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```$/, '');
+    const j = JSON.parse(raw) as Partial<HeroDraft>;
+    const str = (v: unknown, max: number) =>
+      typeof v === 'string'
+        ? v
+            .trim()
+            .replace(/^["'“”]+|["'“”]+$/g, '')
+            .slice(0, max)
+        : '';
+    const draft: HeroDraft = {
+      titleEn: str(j.titleEn, 80),
+      titleKm: str(j.titleKm, 80),
+      subtitleEn: str(j.subtitleEn, 200),
+      subtitleKm: str(j.subtitleKm, 200),
+      ctaEn: str(j.ctaEn, 30),
+      ctaKm: str(j.ctaKm, 30),
+    };
+    if (!draft.titleEn || !draft.subtitleEn) {
+      throw new BadGatewayException('AI returned an incomplete draft');
+    }
+    return draft;
   }
 
   /** Validate the model's JSON so the dashboard always gets a clean draft. */

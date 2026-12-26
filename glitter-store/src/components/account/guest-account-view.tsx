@@ -161,7 +161,7 @@ function DeviceOrders({
                                                     },
                                                 )}
                                                 {o.items?.length
-                                                    ? ` · ${o.items.reduce((n, i) => n + i.quantity, 0)} ${tr(lang, 'itemsLabel')}`
+                                                    ? ` - ${o.items.reduce((n, i) => n + i.quantity, 0)} ${tr(lang, 'itemsLabel')}`
                                                     : ''}
                                             </p>
                                         </div>

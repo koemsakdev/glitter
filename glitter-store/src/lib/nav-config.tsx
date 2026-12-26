@@ -6,8 +6,11 @@ import {
     Gift,
     Heart,
     Home,
+    BookOpen,
     Info,
     LayoutGrid,
+    Link2,
+    Mail,
     MapPin,
     Package,
     Phone,
@@ -17,9 +20,11 @@ import {
     Star,
     Store,
     Tag,
+    Truck,
+    Watch,
     type LucideIcon,
 } from 'lucide-react';
-import type { StoreNavItem } from '@/lib/store-config';
+import { cleanNavHref, type StoreNavItem } from '@/lib/store-config';
 
 export interface NavDef {
     href: string;
@@ -65,6 +70,11 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
     shirt: Shirt,
     crown: Crown,
     flame: Flame,
+    link: Link2,
+    mail: Mail,
+    truck: Truck,
+    'book-open': BookOpen,
+    watch: Watch,
 };
 
 /** Ordered list of icon names for the dashboard picker. */
@@ -79,25 +89,45 @@ export interface ResolvedNavItem {
     /** Custom label overrides ('' = use trKey). */
     labelEn: string;
     labelKm: string;
+    /** Custom link to another website — opens in a new tab. */
+    external: boolean;
 }
 
 /**
  * Resolve the configured nav items into renderable items: keeps only the
- * enabled ones with a known id, and applies the icon override (falling back to
- * the built-in icon). Custom labels are carried through for the caller to pick.
+ * enabled ones (built-in ids, or custom links with a safe href), and applies
+ * the icon override (falling back to the built-in icon). Custom labels are
+ * carried through for the caller to pick.
  */
 export function resolveNavItems(items: StoreNavItem[]): ResolvedNavItem[] {
-    return items
-        .filter((it) => it.enabled && NAV_DEFS[it.id])
-        .map((it) => {
-            const def = NAV_DEFS[it.id];
-            return {
+    const out: ResolvedNavItem[] = [];
+    for (const it of items) {
+        if (!it.enabled) continue;
+        const def = NAV_DEFS[it.id];
+        if (def) {
+            out.push({
                 id: it.id,
                 href: def.href,
                 Icon: (it.icon && NAV_ICONS[it.icon]) || def.Icon,
                 trKey: def.trKey,
                 labelEn: it.labelEn ?? '',
                 labelKm: it.labelKm ?? '',
-            };
+                external: false,
+            });
+            continue;
+        }
+        // Custom link added in the dashboard.
+        const href = cleanNavHref(it.href);
+        if (!href || !it.labelEn) continue;
+        out.push({
+            id: it.id,
+            href,
+            Icon: (it.icon && NAV_ICONS[it.icon]) || Link2,
+            trKey: '',
+            labelEn: it.labelEn,
+            labelKm: it.labelKm ?? '',
+            external: !href.startsWith('/'),
         });
+    }
+    return out;
 }

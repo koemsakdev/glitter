@@ -1056,7 +1056,7 @@ export default function ReportsPage() {
     const [preset, setPreset] = useState('30d');
     const [range, setRange] = useState<DateRange>(() =>
         (
-            RANGE_PRESETS.find((p) => p.key === '30d') ?? RANGE_PRESETS[1]
+            RANGE_PRESETS.find((p) => p.key === '30d') ?? RANGE_PRESETS[3]
         ).range(),
     );
     const {
@@ -1129,6 +1129,7 @@ export default function ReportsPage() {
                 <div className="flex items-center gap-2">
                     <DateRangeFilter
                         value={preset}
+                        range={range}
                         onChange={(key, next) => {
                             setPreset(key);
                             setRange(next);

@@ -478,7 +478,7 @@ export function ProductDetailView({ id }: ProductDetailViewProps) {
                                                         {p.nameEn}
                                                     </p>
                                                     <p className="truncate text-xs text-muted-foreground">
-                                                        {p.sku} ·{' '}
+                                                        {p.sku} -{' '}
                                                         {formatPrice(p.price)}
                                                     </p>
                                                 </div>
@@ -499,7 +499,7 @@ export function ProductDetailView({ id }: ProductDetailViewProps) {
                             <DetailField
                                 label={
                                     selectedBranchName
-                                        ? `${t('product.field.stock')} · ${selectedBranchName}`
+                                        ? `${t('product.field.stock')} - ${selectedBranchName}`
                                         : t('product.field.stock')
                                 }
                             >
@@ -508,7 +508,7 @@ export function ProductDetailView({ id }: ProductDetailViewProps) {
                                     if (stock === 0) {
                                         return (
                                             <span className="font-semibold text-destructive">
-                                                {formatStock(stock)} ·{' '}
+                                                {formatStock(stock)} -{' '}
                                                 {t('product.stock.outOfStock')}
                                             </span>
                                         );
@@ -516,7 +516,7 @@ export function ProductDetailView({ id }: ProductDetailViewProps) {
                                     if (stock < 10) {
                                         return (
                                             <span className="font-semibold text-amber-600 dark:text-amber-400">
-                                                {formatStock(stock)} ·{' '}
+                                                {formatStock(stock)} -{' '}
                                                 {t('product.stock.low')}
                                             </span>
                                         );
@@ -766,7 +766,7 @@ function VariantTable({
                     {variants.map((v) => {
                         const label = [v.size, v.color]
                             .filter(Boolean)
-                            .join(' · ');
+                            .join(' - ');
                         const stock = branchStockByVariant
                             ? (branchStockByVariant.get(v.id) ?? 0)
                             : v.quantityInStock;

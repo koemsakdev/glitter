@@ -1,6 +1,7 @@
+import type { OrderStatus } from '../orders/entities/order.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { BrandEntity } from '../brands/entities/brand.entity';
 import { CategoryEntity } from '../category/entities/category.entity';
 import { ProductEntity } from '../products/entities/product.entity';
@@ -10,7 +11,14 @@ import { UserEntity } from '../users/entities/user.entity';
 import type { DashboardStatsResponse } from './types/dashboard.type';
 
 /** Orders in these states never count toward revenue. */
-const REVENUE_EXCLUDED = ['cancelled', 'refunded'];
+// Not sales — same rule as Reports: unpaid KHQR checkouts (awaiting payment,
+// then expired) never count, nor do cancelled / refunded orders.
+const REVENUE_EXCLUDED = [
+  'cancelled',
+  'refunded',
+  'awaiting_payment',
+  'expired',
+];
 const RECENT_ORDERS_LIMIT = 6;
 
 const LOW_STOCK_THRESHOLD = 10;
@@ -146,6 +154,9 @@ export class DashboardService {
       ordersByStatus,
       salesSeries,
       recentOrders,
+      staffSales,
+      salesByBranch,
+      salesBySource,
     ] = await Promise.all([
       this.getProductCounts(),
       this.getBrandCounts(),
@@ -163,6 +174,9 @@ export class DashboardService {
       this.getOrdersByStatus(from, to, branchId),
       this.getSalesSeries(from, to, granularity, branchId),
       this.getRecentOrders(branchId),
+      this.getStaffSales(from, to, branchId),
+      this.getSalesByBranch(from, to, branchId),
+      this.getSalesBySource(from, to, branchId),
     ]);
 
     return {
@@ -182,6 +196,9 @@ export class DashboardService {
       ordersByStatus,
       salesSeries,
       recentOrders,
+      staffSales,
+      salesByBranch,
+      salesBySource,
       range: {
         from: this.localDay(from),
         to: this.localDay(to),
@@ -223,14 +240,34 @@ export class DashboardService {
       };
     };
 
-    const [cur, prev, pendingOrders, customers] = await Promise.all([
-      sumBetween(from, to),
-      sumBetween(prevFrom, prevTo),
-      this.orderRepo.count({
-        where: { status: 'pending', ...(branchId ? { branchId } : {}) },
-      }),
-      this.userRepo.count({ where: { role: 'customer' } }),
-    ]);
+    const [cur, prev, pendingOrders, customers, last, abandoned] =
+      await Promise.all([
+        sumBetween(from, to),
+        sumBetween(prevFrom, prevTo),
+        this.orderRepo.count({
+          where: { status: 'pending', ...(branchId ? { branchId } : {}) },
+        }),
+        this.userRepo.count({ where: { role: 'customer' } }),
+        // Most recent real sale (any date) — lets the home explain an empty
+        // period ("last sale was Nov 19").
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('MAX(o.created_at)', 'at')
+          .where('o.status NOT IN (:...ex)', { ex: REVENUE_EXCLUDED })
+          .andWhere(branchId ? 'o.branch_id = :branchId' : '1=1', {
+            branchId,
+          })
+          .getRawOne<{ at: Date | null }>(),
+        // KHQR checkouts that expired unpaid in the window (not sales).
+        this.orderRepo
+          .createQueryBuilder('o')
+          .where("o.status = 'expired'")
+          .andWhere('o.created_at BETWEEN :a AND :b', { a: from, b: to })
+          .andWhere(branchId ? 'o.branch_id = :branchId' : '1=1', {
+            branchId,
+          })
+          .getCount(),
+      ]);
 
     return {
       revenue: cur.revenue,
@@ -240,7 +277,91 @@ export class DashboardService {
       prevOrders: prev.orders,
       pendingOrders,
       customers,
+      lastSaleAt: last?.at ? new Date(last.at).toISOString() : null,
+      abandonedCheckouts: abandoned,
     };
+  }
+
+  /** Revenue + orders per branch in the window (every active branch). */
+  private async getSalesByBranch(from: Date, to: Date, branchId?: string) {
+    const rows = await this.orderRepo.manager.query<
+      { id: string; name: string; orders: string; revenue: string }[]
+    >(
+      `SELECT b.id, b."branchNameEn" AS name,
+              COUNT(o.id) AS orders,
+              COALESCE(SUM(o.grand_total), 0) AS revenue
+         FROM branches b
+         LEFT JOIN orders o
+           ON o.branch_id = b.id
+          AND o.created_at BETWEEN $1 AND $2
+          AND o.status::text <> ALL($3::text[])
+        WHERE b.deleted_at IS NULL ${branchId ? 'AND b.id = $4' : ''}
+        GROUP BY b.id, b."branchNameEn"
+        ORDER BY revenue DESC`,
+      [from, to, REVENUE_EXCLUDED, ...(branchId ? [branchId] : [])],
+    );
+    return rows.map((r) => ({
+      branchId: r.id,
+      name: r.name,
+      orders: parseInt(r.orders, 10),
+      revenue: parseFloat(r.revenue),
+    }));
+  }
+
+  /** Online vs in-store split of sales in the window. */
+  private async getSalesBySource(from: Date, to: Date, branchId?: string) {
+    const rows = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('o.source', 'source')
+      .addSelect('COUNT(*)', 'orders')
+      .addSelect('COALESCE(SUM(o.grand_total), 0)', 'revenue')
+      .where('o.status NOT IN (:...ex)', { ex: REVENUE_EXCLUDED })
+      .andWhere('o.created_at BETWEEN :from AND :to', { from, to })
+      .andWhere(branchId ? 'o.branch_id = :branchId' : '1=1', { branchId })
+      .groupBy('o.source')
+      .getRawMany<{ source: string; orders: string; revenue: string }>();
+    return (['online', 'in_store'] as const).map((source) => {
+      const r = rows.find((x) => x.source === source);
+      return {
+        source,
+        orders: r ? parseInt(r.orders, 10) : 0,
+        revenue: r ? parseFloat(r.revenue) : 0,
+      };
+    });
+  }
+
+  /** Sales rung up by each staff member (in-store / cashier orders). */
+  private async getStaffSales(from: Date, to: Date, branchId?: string) {
+    const rows = await this.orderRepo
+      .createQueryBuilder('o')
+      .innerJoin('o.cashier', 'u')
+      .select('u.id', 'id')
+      .addSelect('u.full_name', 'name')
+      .addSelect('u.role', 'role')
+      .addSelect('COUNT(*)', 'orders')
+      .addSelect('COALESCE(SUM(o.grand_total), 0)', 'revenue')
+      .where('o.status NOT IN (:...ex)', { ex: REVENUE_EXCLUDED })
+      .andWhere('o.created_at BETWEEN :from AND :to', { from, to })
+      .andWhere(branchId ? 'o.branch_id = :branchId' : '1=1', { branchId })
+      .groupBy('u.id')
+      .addGroupBy('u.full_name')
+      .addGroupBy('u.role')
+      .orderBy('revenue', 'DESC')
+      .limit(6)
+      .getRawMany<{
+        id: string;
+        name: string | null;
+        role: string;
+        orders: string;
+        revenue: string;
+      }>();
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name ?? '',
+      role: r.role,
+      orders: parseInt(r.orders, 10),
+      revenue: parseFloat(r.revenue),
+    }));
   }
 
   private async getOrdersByStatus(from: Date, to: Date, branchId?: string) {
@@ -344,7 +465,11 @@ export class DashboardService {
 
   private async getRecentOrders(branchId?: string) {
     const orders = await this.orderRepo.find({
-      where: branchId ? { branchId } : {},
+      // Unpaid KHQR checkouts aren't real orders yet — keep them off the home.
+      where: {
+        status: Not(In(['awaiting_payment', 'expired'] as OrderStatus[])),
+        ...(branchId ? { branchId } : {}),
+      },
       order: { createdAt: 'DESC' },
       take: RECENT_ORDERS_LIMIT,
     });
@@ -552,6 +677,22 @@ export class DashboardService {
       primaryImageUrl: imageByProductId.get(p.id) ?? null,
       createdAt: p.createdAt,
     }));
+  }
+
+  /**
+   * Stock alerts for the staff home (cashiers included): the low-stock
+   * variants and the out-of-stock count, for one branch or all.
+   */
+  async getStockAlerts(branchId?: string) {
+    const [lowStock, variants] = await Promise.all([
+      this.getLowStockVariants(branchId),
+      this.getVariantStats(branchId),
+    ]);
+    return {
+      lowStock,
+      lowStockCount: variants.lowStockCount,
+      outOfStockCount: variants.outOfStockCount,
+    };
   }
 
   private async getLowStockVariants(branchId?: string) {

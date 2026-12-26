@@ -1,5 +1,6 @@
 'use client';
 
+import { TrendingUp } from 'lucide-react';
 import {
     Area,
     AreaChart,
@@ -60,10 +61,18 @@ export function SalesChart({
     data,
     granularity = 'day',
     rangeLabel,
+    lastSaleAt,
+    onWiden,
+    widenLabel,
 }: {
     data: SalesPoint[];
     granularity?: SalesGranularity;
     rangeLabel?: string;
+    /** When the period is empty: the most recent sale ever (ISO). */
+    lastSaleAt?: string | null;
+    /** When the period is empty: jump to a range that has sales. */
+    onWiden?: () => void;
+    widenLabel?: string;
 }) {
     const { t, language } = useI18n();
     const chartData = data.map((d) => ({
@@ -93,14 +102,55 @@ export function SalesChart({
                 </div>
             </div>
 
-            <div className="mt-4 h-56 text-muted-foreground">
+            <div className="relative mt-4 h-56 text-muted-foreground">
+                {total === 0 && (
+                    // Empty period: say so instead of drawing a flat line.
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-card/80 px-6 text-center backdrop-blur-[1px]">
+                        <span className="flex size-11 items-center justify-center rounded-full bg-pink-50 text-pink-500 dark:bg-pink-500/10">
+                            <TrendingUp className="size-5" />
+                        </span>
+                        <p className="text-sm font-semibold text-foreground">
+                            {t('dashboard.empty.noSales')}
+                        </p>
+                        <p className="text-xs">
+                            {lastSaleAt
+                                ? t('dashboard.empty.lastSale').replace(
+                                      '{date}',
+                                      new Date(lastSaleAt).toLocaleDateString(
+                                          language === 'km' ? 'km-KH' : 'en-US',
+                                          {
+                                              day: 'numeric',
+                                              month: 'short',
+                                              year: 'numeric',
+                                          },
+                                      ),
+                                  )
+                                : t('dashboard.empty.noSalesYet')}
+                        </p>
+                        {lastSaleAt && onWiden && (
+                            <button
+                                type="button"
+                                onClick={onWiden}
+                                className="mt-1 rounded-full bg-pink-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-pink-600"
+                            >
+                                {widenLabel}
+                            </button>
+                        )}
+                    </div>
+                )}
                 <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                         data={chartData}
                         margin={{ left: 0, right: 6, top: 8, bottom: 0 }}
                     >
                         <defs>
-                            <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+                            <linearGradient
+                                id="revFill"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                            >
                                 <stop
                                     offset="0%"
                                     stopColor={BRAND}

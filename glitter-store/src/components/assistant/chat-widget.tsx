@@ -466,7 +466,7 @@ function ChatWidgetInner({
                             {tr(lang, 'chatTitle')}
                         </p>
                         <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                            {brandName ? `${brandName} · ` : ''}
+                            {brandName ? `${brandName} - ` : ''}
                             {tr(lang, 'chatOnline')}
                         </p>
                     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { SafeImg } from '@/components/ui/safe-image';
+import { SafeImg } from "@/components/ui/safe-image";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -22,6 +22,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { getFileUrl } from "@/lib/file-url";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
+import { SettingsPageHeader } from "@/features/settings/components/settings-shared";
 
 const CONFIG_KEY = ["app-settings", "store-config"] as const;
 
@@ -114,9 +115,10 @@ export default function ContactSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg font-semibold">{t("settings.contact.title")}</h2>
-      </div>
+      <SettingsPageHeader
+        title={t("settings.contact.title")}
+        description={t("settings.desc.contact")}
+      />
 
       {/* Contact information */}
       <div className="rounded-lg border bg-card">

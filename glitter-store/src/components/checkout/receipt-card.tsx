@@ -230,7 +230,7 @@ export const ReceiptCard = forwardRef<
                                             />
                                         )}
                                         <span className="truncate">
-                                            {parts.filter(Boolean).join(' · ')}
+                                            {parts.filter(Boolean).join(' - ')}
                                         </span>
                                     </span>
                                     <span className="shrink-0">
@@ -264,7 +264,7 @@ export const ReceiptCard = forwardRef<
             <div className="border-t border-zinc-100 bg-zinc-50/60 px-6 py-4 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
                 <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                     {tr(lang, 'thankYouReceipt')}
-                    {brandName ? ` · ${brandName}` : ''}
+                    {brandName ? ` - ${brandName}` : ''}
                 </p>
             </div>
         </div>

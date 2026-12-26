@@ -95,7 +95,32 @@ export interface DashboardStatsResponse {
     prevOrders: number;
     pendingOrders: number;
     customers: number;
+    /** Most recent real sale (any date), ISO — null if none yet. */
+    lastSaleAt: string | null;
+    /** Checkouts in the window that expired unpaid (not counted as sales). */
+    abandonedCheckouts: number;
   };
+  /** Revenue + orders per branch in the window. */
+  salesByBranch: Array<{
+    branchId: string;
+    name: string;
+    orders: number;
+    revenue: number;
+  }>;
+  /** Online vs in-store split in the window. */
+  salesBySource: Array<{
+    source: 'online' | 'in_store';
+    orders: number;
+    revenue: number;
+  }>;
+  /** Sales rung up per staff member in the window (top 6). */
+  staffSales: Array<{
+    id: string;
+    name: string;
+    role: string;
+    orders: number;
+    revenue: number;
+  }>;
   range: {
     from: string;
     to: string;

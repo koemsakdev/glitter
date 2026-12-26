@@ -33,6 +33,7 @@ import { UpdatePaymentStatusDto } from './dto/update-payment-status.dto';
 import { OrdersService } from './orders.service';
 import {
   OrderDetailResponse,
+  OrderInsightsResponse,
   OrderListResponse,
   OrderStatsResponse,
 } from './types/order-response.type';
@@ -123,6 +124,26 @@ export class OrdersController {
     const order = await this.service.findOne(id);
     assertBranchAccess(user, order.data.branchId);
     return order;
+  }
+
+  @Get(':id/insights')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Order page context: the customer's history and current stock of the items",
+  })
+  @ApiParam({ name: 'id', type: String })
+  async insights(
+    @Param('id') id: string,
+    @CurrentUser() user: UserEntity,
+  ): Promise<OrderInsightsResponse> {
+    const order = await this.service.findOne(id);
+    assertBranchAccess(user, order.data.branchId);
+    // Managers/cashiers only see history from their own branch.
+    return this.service.getInsights(
+      id,
+      user.role === 'admin' ? undefined : (user.branchId ?? undefined),
+    );
   }
 
   @Patch(':id/status')

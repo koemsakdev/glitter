@@ -2,14 +2,14 @@ export type BannerStatus = 'active' | 'inactive' | 'scheduled' | 'archived';
 export type BannerPlacement =
     | 'home_hero'
     | 'home_secondary'
-    | 'category_top'
-    | 'checkout';
+    | 'home_top'
+    | 'home_middle';
 
 export const BANNER_PLACEMENTS: BannerPlacement[] = [
     'home_hero',
     'home_secondary',
-    'category_top',
-    'checkout',
+    'home_top',
+    'home_middle',
 ];
 export const BANNER_STATUSES: BannerStatus[] = [
     'active',

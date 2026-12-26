@@ -306,7 +306,7 @@ export function CustomerAddressesField({
                                         <Phone className="size-3" />
                                         {d.recipientPhone || fallbackPhone}
                                         {d.recipientName
-                                            ? ` · ${d.recipientName}`
+                                            ? ` - ${d.recipientName}`
                                             : ''}
                                     </div>
                                 )}

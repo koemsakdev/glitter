@@ -29,7 +29,6 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { AddressesModule } from './addresses/address.module';
-import { AdvertisementsModule } from './advertisements/advertisements.module';
 import { AppSettingsModule } from './app-settings/app-settings.module';
 import { BannersModule } from './banners/banners.module';
 import { AuthModule } from './auth/auth.module';
@@ -96,7 +95,6 @@ import { ReportsModule } from './reports/reports.module';
     // Business modules
     AuthModule,
     AppSettingsModule,
-    AdvertisementsModule,
     BannersModule,
     BranchModule,
     CategoriesModule,

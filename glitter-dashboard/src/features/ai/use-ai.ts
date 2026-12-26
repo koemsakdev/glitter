@@ -7,6 +7,12 @@ export function useGenerateAbout() {
     });
 }
 
+export function useGenerateHero() {
+    return useMutation({
+        mutationFn: aiApi.generateHero,
+    });
+}
+
 export function useGenerateBrandInfo() {
     return useMutation({
         mutationFn: aiApi.generateBrandInfo,

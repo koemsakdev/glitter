@@ -162,7 +162,7 @@ export function getProductColumns({
                                 {showOther && (
                                     <>
                                         <span className="text-muted-foreground/40">
-                                            ·
+                                            -
                                         </span>
                                         <span className="truncate">
                                             {other}

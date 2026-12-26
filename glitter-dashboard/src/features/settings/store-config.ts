@@ -442,7 +442,23 @@ export interface StoreAssistant {
     color: string;
 }
 
+/** Home page templates the admin can choose from (Settings → Home layout). */
+export const HOME_TEMPLATES = [
+    'classic',
+    'showcase',
+    'editorial',
+    'minimal',
+    'deals',
+] as const;
+export type HomeTemplateId = (typeof HOME_TEMPLATES)[number];
+
+export function isHomeTemplate(v: unknown): v is HomeTemplateId {
+    return (HOME_TEMPLATES as readonly unknown[]).includes(v);
+}
+
 export interface StoreConfig {
+    /** Which home page layout the storefront shows. */
+    homeTemplate: HomeTemplateId;
     brandNameEn: string;
     brandNameKm: string;
     /** Saved logos; the active one's url is mirrored to `logoUrl`. */
@@ -528,6 +544,39 @@ export interface StoreNavItem {
     labelKm: string;
     icon: string;
     enabled: boolean;
+    /** Only for custom links (`id` starts with "link-"): a store path like
+     *  "/products?categoryId=…" or an https URL. Built-in items ignore it —
+     *  their id fixes the destination. */
+    href?: string;
+}
+
+/** Most header links a store can have (built-in + custom). */
+export const MAX_NAV_ITEMS = 12;
+
+/** Where each built-in menu goes on the storefront (fixed). */
+export const NAV_HREFS: Record<string, string> = {
+    home: '/',
+    promotion: '/promotion',
+    product: '/products',
+    brand: '/brands',
+    location: '/stores',
+    social: '/about',
+};
+
+export function isCustomNavItem(item: Pick<StoreNavItem, 'id'>): boolean {
+    return item.id.startsWith('link-');
+}
+
+/** A safe custom-link destination: a store path ("/…", not "//…") or an
+ *  http(s) URL. Anything else (javascript:, mailto:, …) gives ''. Kept in
+ *  sync with the storefront's copy. */
+export function cleanNavHref(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    const v = value.trim();
+    if (v.length > 500) return '';
+    if (v.startsWith('/') && !v.startsWith('//')) return v;
+    if (/^https?:\/\/[^\s]+$/i.test(v)) return v;
+    return '';
 }
 
 /** Built-in defaults per nav id (label + icon name). These seed each item so
@@ -558,6 +607,7 @@ export const STORE_CONFIG_GROUP = 'storefront';
 export const STORE_CONFIG_KEY = 'home_config';
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
+    homeTemplate: 'classic',
     logos: [],
     activeLogoId: '',
     logoUrl: '',
@@ -695,7 +745,25 @@ function mergeNavItems(saved: unknown, legacyOrder: unknown): StoreNavItem[] {
 
     const push = (o: Record<string, unknown>) => {
         const id = typeof o.id === 'string' ? o.id : '';
-        if (!known.has(id) || seen.has(id)) return;
+        if (seen.has(id)) return;
+        // Custom link.
+        if (id.startsWith('link-')) {
+            const href = cleanNavHref(o.href);
+            const labelEn =
+                typeof o.labelEn === 'string' ? o.labelEn.trim() : '';
+            if (!href || !labelEn || out.length >= MAX_NAV_ITEMS) return;
+            seen.add(id);
+            out.push({
+                id,
+                labelEn,
+                labelKm: typeof o.labelKm === 'string' ? o.labelKm.trim() : '',
+                icon: typeof o.icon === 'string' ? o.icon : '',
+                enabled: o.enabled !== false,
+                href,
+            });
+            return;
+        }
+        if (!known.has(id)) return;
         seen.add(id);
         const d = NAV_DEFAULTS[id];
         out.push({
@@ -830,6 +898,9 @@ export function mergeStoreConfig(partial: unknown): StoreConfig {
         contacts,
         socials,
         announcements,
+        homeTemplate: isHomeTemplate(p.homeTemplate)
+            ? p.homeTemplate
+            : 'classic',
         assistant: mergeAssistant(p.assistant),
         maintenance: mergeMaintenance(p.maintenance),
         appearance: {

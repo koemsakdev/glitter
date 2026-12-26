@@ -1,5 +1,4 @@
-import type { Metadata } from 'next';
-import { AdSlot } from '@/components/ad-slot';
+import { PromoStrip } from '@/components/promo-strip';
 import { FeaturesStrip } from '@/components/features-strip';
 import { SectionBlock } from '@/components/home-section';
 import { resolveSectionProducts } from '@/components/home-section-data';
@@ -16,13 +15,11 @@ import {
     getActiveBranches,
     getActiveBrands,
     getBanners,
-    getFeaturedReviews,
     getBestSellers,
     getCategories,
+    getFeaturedReviews,
     getProducts,
-    getStoreConfig,
 } from '@/lib/api';
-import { getLang } from '@/lib/lang';
 import type {
     Banner,
     Branch,
@@ -31,14 +28,19 @@ import type {
     FeaturedReview,
     Product,
 } from '@/lib/types';
+import {
+    homeSectionsOf,
+    loadCategoryCounts,
+    sectionTitle,
+    type HomeTemplateProps,
+} from './shared';
 
-// TEMPORARY preview of the redesigned home page — not linked anywhere.
-export const metadata: Metadata = { robots: { index: false } };
-
-export default async function HomePreviewPage() {
+/**
+ * Showcase: a landing page — bento hero, category cards, brand strip, our
+ * story, reviews, store locations and a closing call to action.
+ */
+export async function ShowcaseHome({ config, lang }: HomeTemplateProps) {
     const [
-        config,
-        lang,
         categories,
         latest,
         banners,
@@ -48,8 +50,6 @@ export default async function HomePreviewPage() {
         reviews,
         branches,
     ] = await Promise.all([
-        getStoreConfig(),
-        getLang(),
         getCategories().catch(() => [] as Category[]),
         getProducts({
             limit: 12,
@@ -63,26 +63,12 @@ export default async function HomePreviewPage() {
         getFeaturedReviews(6).catch(() => [] as FeaturedReview[]),
         getActiveBranches().catch(() => [] as Branch[]),
     ]);
-    const homeSections = config.sections.filter(
-        (s) => s.enabled && s.page === 'home',
-    );
-    // Live product count per category (one light request each, cached).
-    const categoryCounts = Object.fromEntries(
-        await Promise.all(
-            categories.map(async (c) => {
-                const res = await getProducts({
-                    categoryId: c.id,
-                    limit: 1,
-                }).catch(() => null);
-                return [c.id, res?.total ?? 0] as const;
-            }),
-        ),
-    );
-    const sectionProducts = await resolveSectionProducts(
-        homeSections,
-        latest?.data ?? [],
-        getProducts,
-    );
+    const homeSections = homeSectionsOf(config);
+    const [categoryCounts, sectionProducts] = await Promise.all([
+        loadCategoryCounts(categories),
+        resolveSectionProducts(homeSections, latest?.data ?? [], getProducts),
+    ]);
+    const hasCategories = homeSections.some((s) => s.type === 'categories');
 
     return (
         <div>
@@ -94,7 +80,7 @@ export default async function HomePreviewPage() {
                 bestSeller={best[0]}
             />
             <FeaturesStrip lang={lang} freeOver={config.delivery.freeOver} />
-            <AdSlot
+            <PromoStrip
                 location="home_top"
                 lang={lang}
                 className="mx-auto mt-6 max-w-6xl space-y-4 px-4"
@@ -102,16 +88,17 @@ export default async function HomePreviewPage() {
             {homeSections.map((section, i) => (
                 <div key={section.id}>
                     {section.type === 'categories' ? (
-                        <CategoryShowcase
-                            lang={lang}
-                            title={
-                                (lang === 'km'
-                                    ? section.titleKm || section.titleEn
-                                    : section.titleEn || section.titleKm) ?? ''
-                            }
-                            categories={categories}
-                            counts={categoryCounts}
-                        />
+                        <div
+                            data-section-id={section.id}
+                            className="scroll-mt-24"
+                        >
+                            <CategoryShowcase
+                                lang={lang}
+                                title={sectionTitle(lang, section)}
+                                categories={categories}
+                                counts={categoryCounts}
+                            />
+                        </div>
                     ) : (
                         <SectionBlock
                             section={section}
@@ -121,14 +108,11 @@ export default async function HomePreviewPage() {
                             columns={config.appearance.productColumns}
                         />
                     )}
-                    {/* Preview: brands right after the categories row */}
-                    {section.type === 'categories' && (
+                    {/* Brands right after the categories row (or at the end). */}
+                    {(section.type === 'categories' ||
+                        (!hasCategories && i === homeSections.length - 1)) && (
                         <BrandStrip brands={brands} lang={lang} />
                     )}
-                    {i === homeSections.length - 1 &&
-                        !homeSections.some((s) => s.type === 'categories') && (
-                            <BrandStrip brands={brands} lang={lang} />
-                        )}
                 </div>
             ))}
             <BrandStory
@@ -143,7 +127,7 @@ export default async function HomePreviewPage() {
             />
             <Testimonials lang={lang} reviews={reviews} />
             <VisitStores lang={lang} branches={branches} />
-            <AdSlot
+            <PromoStrip
                 location="home_middle"
                 lang={lang}
                 className="mx-auto mb-10 max-w-6xl space-y-4 px-4"

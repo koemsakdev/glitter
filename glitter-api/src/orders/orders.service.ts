@@ -27,6 +27,7 @@ import { ProductVariantEntity } from '../product-variants/entities/product-varia
 import { UserEntity } from '../users/entities/user.entity';
 import { AppSettingEntity } from '../app-settings/entities/app-setting.entity';
 import { InventoryBranchService } from '../inventory-branch/inventory-branch.service';
+import { InventoryBranchEntity } from '../inventory-branch/entities/inventory-branch.entity';
 import { RealtimeService } from '../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notification.service';
 import { VouchersService } from '../vouchers/vouchers.service';
@@ -46,6 +47,7 @@ import {
   OrderListResponse,
   OrderResponse,
   OrderStatsResponse,
+  OrderInsightsResponse,
 } from './types/order-response.type';
 
 const RESERVED_STATUSES: OrderStatus[] = ['pending', 'paid', 'processing'];
@@ -1041,6 +1043,104 @@ export class OrdersService {
     return Promise.all(
       matches.map((o) => this.buildDetail(this.dataSource.manager, o.id)),
     );
+  }
+
+  /**
+   * Context for the dashboard order page: the customer's history with the
+   * shop (by account, else by phone number) and the current stock of each
+   * ordered variant at the order's branch. `branchId` limits the customer
+   * history to one branch (managers/cashiers).
+   */
+  async getInsights(
+    id: string,
+    branchId?: string,
+  ): Promise<OrderInsightsResponse> {
+    const order = await this.orderRepository.findOne({
+      where: { id },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException(`Order ${id} not found`);
+
+    // ── Customer history ──
+    const phoneDigits = (order.customerPhone ?? '').replace(/\D/g, '');
+    const matchedBy: 'account' | 'phone' | null = order.customerId
+      ? 'account'
+      : phoneDigits.length >= 6
+        ? 'phone'
+        : null;
+
+    let customer: OrderInsightsResponse['data']['customer'] = null;
+    if (matchedBy) {
+      const scoped = () => {
+        const qb = this.orderRepository
+          .createQueryBuilder('o')
+          .where('o.status NOT IN (:...hidden)', { hidden: HIDDEN_STATUSES });
+        if (matchedBy === 'account') {
+          qb.andWhere('o.customerId = :cid', { cid: order.customerId });
+        } else {
+          qb.andWhere(
+            "regexp_replace(COALESCE(o.customer_phone, ''), '[^0-9]', '', 'g') = :phone",
+            { phone: phoneDigits },
+          );
+        }
+        if (branchId) qb.andWhere('o.branchId = :branchId', { branchId });
+        return qb;
+      };
+
+      const row = await scoped()
+        .select('COUNT(*)', 'orders')
+        .addSelect(
+          "COALESCE(SUM(CASE WHEN o.status NOT IN ('cancelled','refunded') THEN o.grand_total ELSE 0 END), 0)",
+          'spent',
+        )
+        .addSelect('MIN(o.created_at)', 'first')
+        .addSelect('MAX(o.created_at)', 'last')
+        .getRawOne<{
+          orders: string;
+          spent: string;
+          first: Date | null;
+          last: Date | null;
+        }>();
+
+      const recent = await scoped()
+        .andWhere('o.id <> :self', { self: order.id })
+        .orderBy('o.createdAt', 'DESC')
+        .take(5)
+        .getMany();
+
+      customer = {
+        matchedBy,
+        orders: Number(row?.orders ?? 0),
+        spent: Number(row?.spent ?? 0),
+        firstOrderAt: row?.first ? new Date(row.first).toISOString() : null,
+        lastOrderAt: row?.last ? new Date(row.last).toISOString() : null,
+        recent: recent.map((o) => ({
+          id: o.id,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          grandTotal: Number(o.grandTotal),
+          createdAt: o.createdAt.toISOString(),
+        })),
+      };
+    }
+
+    // ── Stock of the ordered variants at this branch ──
+    const variantIds = [
+      ...new Set((order.items ?? []).map((it) => it.productVariantId)),
+    ];
+    const stock: Record<string, number> = {};
+    if (variantIds.length) {
+      const rows = await this.dataSource
+        .getRepository(InventoryBranchEntity)
+        .createQueryBuilder('inv')
+        .where('inv.branchId = :branchId', { branchId: order.branchId })
+        .andWhere('inv.productVariantId IN (:...variantIds)', { variantIds })
+        .getMany();
+      for (const id of variantIds) stock[id] = 0;
+      for (const r of rows) stock[r.productVariantId] = r.quantityAvailable;
+    }
+
+    return { data: { customer, stock } };
   }
 
   async getStats(branchId?: string): Promise<OrderStatsResponse> {

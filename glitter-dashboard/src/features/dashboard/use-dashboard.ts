@@ -31,3 +31,15 @@ export function useDashboardStats(
         placeholderData: (prev) => prev,
     });
 }
+
+/** Stock alerts for the staff home — open to cashiers (own branch). */
+export function useStockAlerts() {
+    const branchId = useSelectedBranchId();
+    return useQuery({
+        queryKey: [...DASHBOARD_KEY, 'stock-alerts', branchId ?? 'all'],
+        queryFn: () => dashboardApi.getStockAlerts(branchId),
+        staleTime: 30 * 1000,
+        refetchInterval: 60 * 1000,
+        refetchOnWindowFocus: false,
+    });
+}

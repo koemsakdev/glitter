@@ -266,7 +266,7 @@ export function ProductImageUploader({
                         {t('product.image.count')
                             .replace('{current}', String(totalCount))
                             .replace('{max}', String(MAX_IMAGES))}
-                        {' · '}
+                        {' - '}
                         {t('product.image.dragHint')}
                     </p>
                 </div>

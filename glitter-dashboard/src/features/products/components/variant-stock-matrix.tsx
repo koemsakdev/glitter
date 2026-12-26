@@ -335,7 +335,7 @@ export function VariantStockMatrix({
                                                         },
                                                     ])
                                                 }
-                                                aria-label={`${r.label} · ${name(b)}`}
+                                                aria-label={`${r.label} - ${name(b)}`}
                                                 className="h-8 w-24"
                                             />
                                         </td>

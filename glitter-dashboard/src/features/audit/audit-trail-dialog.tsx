@@ -218,7 +218,7 @@ export function AuditTrailDialog() {
                 [e.location?.city, e.location?.country]
                     .filter(Boolean)
                     .join(', '),
-                [e.device?.browser, e.device?.os].filter(Boolean).join(' · '),
+                [e.device?.browser, e.device?.os].filter(Boolean).join(' - '),
             ];
         });
         const csv = [head, ...body]
@@ -490,7 +490,7 @@ function TrailRow({
                         {format(d, 'dd MMM yyyy')}
                     </div>
                     <div className="text-xs tabular-nums text-muted-foreground">
-                        {format(d, 'HH:mm:ss')} ·{' '}
+                        {format(d, 'HH:mm:ss')} -{' '}
                         {formatDistanceToNow(d, { addSuffix: true })}
                     </div>
                 </td>
@@ -550,7 +550,7 @@ function TrailRow({
                                 </div>
                                 <div className="truncate text-xs text-muted-foreground">
                                     {e.actorUsername
-                                        ? `@${e.actorUsername} · `
+                                        ? `@${e.actorUsername} - `
                                         : ''}
                                     <span className="capitalize">
                                         {e.actorRole}
@@ -608,7 +608,7 @@ function TrailRow({
                             <Laptop className="size-3.5 shrink-0" />
                             {[e.device.browser, e.device.os]
                                 .filter(Boolean)
-                                .join(' · ')}
+                                .join(' - ')}
                         </div>
                     )}
                 </td>

@@ -39,17 +39,17 @@ export function describeNotification(
     const d = n.data ?? {};
     if (n.type === 'order_new') {
         const num = String(d.orderNumber ?? '');
-        return d.hasProof ? `${num} · ${t('notifications.order_proof')}` : num;
+        return d.hasProof ? `${num} - ${t('notifications.order_proof')}` : num;
     }
     if (n.type === 'review_new') return String(d.productName ?? '');
     if (n.type === 'low_stock') {
         const sku = d.variantSku ? ` (${String(d.variantSku)})` : '';
-        return `${String(d.productName ?? '')}${sku} · ${d.remaining ?? 0} left`;
+        return `${String(d.productName ?? '')}${sku} - ${d.remaining ?? 0} left`;
     }
     if (n.type === 'payment_received') {
         const num = String(d.orderNumber ?? '');
-        const branch = d.branchName ? ` · ${String(d.branchName)}` : '';
-        const count = d.itemCount ? ` · ${d.itemCount}×` : '';
+        const branch = d.branchName ? ` - ${String(d.branchName)}` : '';
+        const count = d.itemCount ? ` - ${d.itemCount}×` : '';
         return `${num}${count}${branch}`;
     }
     return String(d.orderNumber ?? '');

@@ -340,7 +340,7 @@ export function SignInsTab() {
                                     {summary.last24h.failed}
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                    {t('signins.failed')} ·{' '}
+                                    {t('signins.failed')} -{' '}
                                     {t('signins.fromIps').replace(
                                         '{n}',
                                         String(summary.last24h.failedIps),
@@ -568,7 +568,7 @@ function SignInDrawer({
             open={open}
             onOpenChange={onOpenChange}
             title={t('signins.details')}
-            description={`${a.userName ?? a.usernameTried} · ${format(new Date(a.createdAt), 'PPpp')}`}
+            description={`${a.userName ?? a.usernameTried} - ${format(new Date(a.createdAt), 'PPpp')}`}
             footer={
                 <>
                     <Button
@@ -603,7 +603,7 @@ function SignInDrawer({
                             : null,
                     ]
                         .filter(Boolean)
-                        .join(' · ') ||
+                        .join(' - ') ||
                     formatDistanceToNow(new Date(a.createdAt), {
                         addSuffix: true,
                     })

@@ -149,7 +149,7 @@ export function VariantStockDialog({
         0,
     );
 
-    const variantLabel = [variantSize, variantColor].filter(Boolean).join(' · ');
+    const variantLabel = [variantSize, variantColor].filter(Boolean).join(' - ');
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -282,7 +282,7 @@ function BranchStockRow({
             {row.branchCode}
                         {isNew && (
                             <span className="ml-1 text-amber-600 dark:text-amber-400">
-                · new
+                - new
               </span>
                         )}
           </span>

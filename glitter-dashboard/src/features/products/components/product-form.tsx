@@ -331,7 +331,7 @@ export function ProductForm({ product, title, subtitle }: ProductFormProps) {
 
             if (row.priceOverride !== null) {
                 const label =
-                    [row.size, row.color].filter(Boolean).join(' · ') ||
+                    [row.size, row.color].filter(Boolean).join(' - ') ||
                     row.variantSku;
                 if (row.priceOverride < price) {
                     return t('product.variant.priceTooLow')

@@ -69,4 +69,24 @@ export class DashboardController {
     );
     return { data: stats };
   }
+
+  /**
+   * Low / out-of-stock alerts for the staff home. Open to cashiers; staff only
+   * ever see their own branch (admins may pick one).
+   */
+  @Get('stock-alerts')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Low and out-of-stock alerts for a branch' })
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'manager', 'cashier')
+  async getStockAlerts(
+    @CurrentUser() user: UserEntity,
+    @Query('branchId') branchId?: string,
+  ) {
+    return {
+      data: await this.dashboardService.getStockAlerts(
+        resolveBranchScope(user, branchId),
+      ),
+    };
+  }
 }

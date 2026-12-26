@@ -5,7 +5,6 @@ import {
     Hexagon,
     LayoutDashboard,
     Award,
-    Megaphone,
     Package,
     Palette,
     Paintbrush,
@@ -49,13 +48,12 @@ export const navigation: NavGroup[] = [
         labelKey: 'nav.main',
         items: [
             {
-                // Analytics home — cashiers don't have access to the stats it
-                // shows, so it's manager+ only (cashiers land on Orders).
+                // Home for every staff member: analytics for anyone with the
+                // reports permission, the counter home for cashiers.
                 href: '/dashboard',
                 labelKey: 'nav.dashboard',
                 icon: LayoutDashboard,
-                roles: MANAGER_PLUS,
-                permission: 'reports.view',
+                roles: ALL_STAFF,
             },
             {
                 // Sales reports: by day, payment, channel, cashier, product.
@@ -153,13 +151,6 @@ export const navigation: NavGroup[] = [
                 href: '/dashboard/app-settings',
                 labelKey: 'nav.appSettings',
                 icon: Paintbrush,
-                roles: ADMIN_ONLY,
-                permission: 'storefront.manage',
-            },
-            {
-                href: '/dashboard/advertisements',
-                labelKey: 'nav.advertisements',
-                icon: Megaphone,
                 roles: ADMIN_ONLY,
                 permission: 'storefront.manage',
             },

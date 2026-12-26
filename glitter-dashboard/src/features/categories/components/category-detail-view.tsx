@@ -97,7 +97,7 @@ export function CategoryDetailView({ id }: CategoryDetailViewProps) {
                         <div className="mt-2 flex items-center gap-2">
                             <CategoryTypeBadge type={category.categoryType} />
                             <span className="text-sm text-muted-foreground">
-                                ·
+                                -
                             </span>
                             <span className="text-sm text-muted-foreground">
                                 {category.slug}

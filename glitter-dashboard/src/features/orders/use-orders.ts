@@ -38,6 +38,16 @@ export function useOrder(id: string | undefined) {
     });
 }
 
+/** Customer history + item stock for the order page. */
+export function useOrderInsights(id: string | undefined) {
+    return useQuery({
+        queryKey: [...ORDERS_KEY, 'insights', id],
+        queryFn: () => orderApi.insights(id!),
+        enabled: Boolean(id),
+        staleTime: 30_000,
+    });
+}
+
 /**
  * Orders mutate branch stock, so we also invalidate inventory and product
  * queries to keep stock numbers fresh everywhere.

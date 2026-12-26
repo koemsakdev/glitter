@@ -87,6 +87,32 @@ export interface OrderDetailResponse {
   accessToken?: string;
 }
 
+/** Extra context shown on the dashboard order page. */
+export interface OrderInsightsResponse {
+  data: {
+    /** The customer's history with the shop (null for anonymous walk-ins). */
+    customer: {
+      /** How the customer's other orders were found. */
+      matchedBy: 'account' | 'phone';
+      orders: number;
+      /** Sum of orders that weren't cancelled/refunded. */
+      spent: number;
+      firstOrderAt: string | null;
+      lastOrderAt: string | null;
+      /** Their latest other orders (newest first). */
+      recent: {
+        id: string;
+        orderNumber: string;
+        status: string;
+        grandTotal: number;
+        createdAt: string;
+      }[];
+    } | null;
+    /** Sellable stock right now at the order's branch, by variant id. */
+    stock: Record<string, number>;
+  };
+}
+
 export interface OrderStatsResponse {
   totalOrders: number;
   todayOrders: number;

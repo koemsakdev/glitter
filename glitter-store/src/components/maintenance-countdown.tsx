@@ -27,7 +27,7 @@ export function MaintenanceCountdown({
     const left = Math.max(0, target - now);
     if (left === 0) {
         return (
-            <p className="text-base font-semibold text-white">
+            <p className="text-base font-semibold text-(--mt-accent)">
                 {tr(lang, 'mtAnyMinute')}
             </p>
         );
@@ -45,12 +45,12 @@ export function MaintenanceCountdown({
             {parts.map((p) => (
                 <div
                     key={p.k}
-                    className="flex w-[68px] flex-col items-center rounded-2xl bg-white/12 py-2.5 ring-1 ring-white/20 backdrop-blur-sm"
+                    className="flex w-[68px] flex-col items-center rounded-2xl bg-white py-2.5 shadow-sm ring-1 ring-zinc-200 dark:bg-white/5 dark:ring-white/10"
                 >
-                    <span className="text-2xl font-bold tabular-nums leading-none">
+                    <span className="text-2xl font-bold tabular-nums leading-none text-(--mt-accent)">
                         {String(p.v).padStart(2, '0')}
                     </span>
-                    <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/70">
+                    <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         {tr(lang, p.k)}
                     </span>
                 </div>

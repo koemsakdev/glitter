@@ -89,7 +89,7 @@ export function BrandDetailView({ id }: BrandDetailViewProps) {
                         <div className="mt-2 flex items-center gap-2">
                             <BrandStatusBadge status={brand.status} />
                             <span className="text-sm text-muted-foreground">
-                                ·
+                                -
                             </span>
                             <span className="text-sm text-muted-foreground">
                                 {brand.slug}

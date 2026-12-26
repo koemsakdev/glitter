@@ -170,16 +170,6 @@ export interface OrderDetail extends OrderSummary {
     payments: OrderPayment[];
 }
 
-export interface Advertisement {
-    id: string;
-    titleEn: string;
-    titleKm: string;
-    contentEn: string | null;
-    contentKm: string | null;
-    imageUrl: string | null;
-    linkUrl: string | null;
-}
-
 export interface Banner {
     id: string;
     titleEn: string;

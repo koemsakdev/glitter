@@ -1,6 +1,6 @@
 'use client';
 
-import { Monitor, Store } from 'lucide-react';
+import { Globe, Store } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import type {
@@ -84,9 +84,11 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
 
 const PAYMENT_STATUS_STYLES: Record<OrderPaymentStatus, string> = {
     paid: 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300',
-    partial: 'bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300',
+    partial:
+        'bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300',
     unpaid: 'bg-zinc-100 text-zinc-600 hover:bg-zinc-100 dark:bg-zinc-500/15 dark:text-zinc-300',
-    refunded: 'bg-red-100 text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300',
+    refunded:
+        'bg-red-100 text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300',
 };
 const PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, TranslationKey> = {
     paid: 'order.payment.paid',
@@ -95,11 +97,7 @@ const PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, TranslationKey> = {
     refunded: 'order.payment.refunded',
 };
 
-export function PaymentStatusBadge({
-    status,
-}: {
-    status: OrderPaymentStatus;
-}) {
+export function PaymentStatusBadge({ status }: { status: OrderPaymentStatus }) {
     const { t } = useI18n();
     return (
         <Badge className={`whitespace-nowrap ${PAYMENT_STATUS_STYLES[status]}`}>
@@ -108,20 +106,23 @@ export function PaymentStatusBadge({
     );
 }
 
+/** Where the order came from: a small pill with a tinted icon. */
 export function OrderSourceBadge({ source }: { source: OrderSource }) {
     const { t } = useI18n();
-    const Icon = source === 'in_store' ? Store : Monitor;
+    const inStore = source === 'in_store';
+    const Icon = inStore ? Store : Globe;
     return (
-        <Badge
-            variant="outline"
-            className="whitespace-nowrap border-border bg-muted/50 text-muted-foreground"
-        >
-            <Icon className="mr-1 size-3" />
-            {t(
-                source === 'in_store'
-                    ? 'order.source.in_store'
-                    : 'order.source.online',
-            )}
-        </Badge>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border bg-background py-0.5 pl-0.5 pr-2 text-xs font-medium text-foreground/80">
+            <span
+                className={`flex size-[18px] items-center justify-center rounded-full ${
+                    inStore
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                }`}
+            >
+                <Icon className="size-3" strokeWidth={2.25} />
+            </span>
+            {t(inStore ? 'order.source.in_store' : 'order.source.online')}
+        </span>
     );
 }

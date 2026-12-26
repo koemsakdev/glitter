@@ -55,7 +55,7 @@ export function CartToast({ lang: initialLang }: { lang: Lang }) {
                     </p>
                     {item.variantLabel && (
                         <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                            {item.variantLabel} · {formatPrice(item.unitPrice)}
+                            {item.variantLabel} - {formatPrice(item.unitPrice)}
                         </p>
                     )}
                 </div>

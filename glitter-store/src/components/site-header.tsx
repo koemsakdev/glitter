@@ -36,7 +36,7 @@ export function SiteHeader({
     const navItems = resolveNavItems(config.navItems ?? DEFAULT_NAV_ITEMS);
 
     return (
-        <div className="sticky top-0 z-40 max-md:hidden">
+        <div data-preview-header className="sticky top-0 z-40 max-md:hidden">
             <AnnouncementBar
                 announcements={config.announcements}
                 lang={lang}
@@ -78,7 +78,15 @@ export function SiteHeader({
                         */}
                         <nav className="ml-2 hidden items-center gap-0.5 rounded-full border border-zinc-200/80 bg-zinc-100/70 p-1 md:flex dark:border-zinc-800 dark:bg-zinc-900/70">
                             {navItems.map(
-                                ({ id, href, trKey, Icon, labelEn, labelKm }) => {
+                                ({
+                                    id,
+                                    href,
+                                    trKey,
+                                    Icon,
+                                    labelEn,
+                                    labelKm,
+                                    external,
+                                }) => {
                                     const label =
                                         pick(lang, labelEn, labelKm) ||
                                         tr(lang, trKey);
@@ -87,6 +95,15 @@ export function SiteHeader({
                                             key={id}
                                             href={href}
                                             title={label}
+                                            navId={id}
+                                            target={
+                                                external ? '_blank' : undefined
+                                            }
+                                            rel={
+                                                external
+                                                    ? 'noopener noreferrer'
+                                                    : undefined
+                                            }
                                             className="group h-8 min-w-8 justify-center gap-1.5 rounded-full px-2 text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-xs lg:px-3 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 aria-[current=page]:bg-(--brand) aria-[current=page]:px-3 aria-[current=page]:text-white aria-[current=page]:shadow-md aria-[current=page]:shadow-(--brand)/25 aria-[current=page]:hover:bg-(--brand) aria-[current=page]:hover:text-white"
                                         >
                                             <Icon className="size-4 shrink-0" />

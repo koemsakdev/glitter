@@ -32,6 +32,10 @@ import {
     type BannerPlacement,
     type BannerStatus,
 } from '@/types/banner';
+import {
+    SettingsPageHeader,
+    settingsActionClass,
+} from '@/features/settings/components/settings-shared';
 
 const STATUS_LABEL: Record<BannerStatus, TranslationKey> = {
     active: 'banner.status.active',
@@ -48,8 +52,8 @@ const STATUS_STYLE: Record<BannerStatus, string> = {
 const PLACEMENT_LABEL: Record<BannerPlacement, TranslationKey> = {
     home_hero: 'banner.placement.home_hero',
     home_secondary: 'banner.placement.home_secondary',
-    category_top: 'banner.placement.category_top',
-    checkout: 'banner.placement.checkout',
+    home_top: 'banner.placement.home_top',
+    home_middle: 'banner.placement.home_middle',
 };
 
 export default function BannersSettingsPage() {
@@ -137,33 +141,27 @@ export default function BannersSettingsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-semibold">
-                            {t('settings.banner.title')}
-                        </h2>
-                        {(pending || remove.isPending) && (
-                            <span className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                                <Loader className="size-4 animate-spin" />
-                                <span className="mt-0.5">
-                                    {t('common.saving')}
-                                </span>
-                            </span>
-                        )}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                        {t('settings.banner.subtitle')}
-                    </p>
-                </div>
-                <Button
-                    onClick={() => openForm(null)}
-                    className="bg-pink-400 text-white hover:bg-pink-500 dark:bg-pink-700 dark:text-pink-200 dark:hover:bg-pink-800"
-                >
-                    <Plus className="size-4" />
-                    {t('settings.banner.add')}
-                </Button>
-            </div>
+            <SettingsPageHeader
+                title={t('settings.banner.title')}
+                description={t('settings.banner.subtitle')}
+                badge={
+                    (pending || remove.isPending) && (
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Loader className="size-3.5 animate-spin" />
+                            {t('common.saving')}
+                        </span>
+                    )
+                }
+                action={
+                    <Button
+                        onClick={() => openForm(null)}
+                        className={settingsActionClass}
+                    >
+                        <Plus className="size-4" />
+                        {t('settings.banner.add')}
+                    </Button>
+                }
+            />
 
             {banners.length === 0 ? (
                 <div className="rounded-xl border border-dashed py-16 text-center">

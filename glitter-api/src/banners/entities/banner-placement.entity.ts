@@ -9,17 +9,24 @@ import {
 } from 'typeorm';
 import { BannerEntity } from './banner.entity';
 
+/**
+ * Where a banner can show on the storefront home page:
+ *  - home_hero:      the main slider
+ *  - home_secondary: the spotlight block (Showcase layout)
+ *  - home_top / home_middle: full-width promo strips between sections
+ *    (these replaced the old separate "Advertisements" feature)
+ */
 export type BannerPlacement =
   | 'home_hero'
   | 'home_secondary'
-  | 'category_top'
-  | 'checkout';
+  | 'home_top'
+  | 'home_middle';
 
 export const BANNER_PLACEMENTS: BannerPlacement[] = [
   'home_hero',
   'home_secondary',
-  'category_top',
-  'checkout',
+  'home_top',
+  'home_middle',
 ];
 
 @Entity('banner_placements')
@@ -39,7 +46,7 @@ export class BannerPlacementEntity {
   @Index()
   @Column({
     type: 'enum',
-    enum: ['home_hero', 'home_secondary', 'category_top', 'checkout'],
+    enum: BANNER_PLACEMENTS,
     name: 'placement_location',
   })
   placementLocation!: BannerPlacement;

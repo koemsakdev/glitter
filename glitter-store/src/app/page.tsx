@@ -1,71 +1,40 @@
-import { AdSlot } from '@/components/ad-slot';
-import { BannerCarousel } from '@/components/banner-carousel';
-import { FeaturesStrip } from '@/components/features-strip';
-import { SectionBlock } from '@/components/home-section';
-import { resolveSectionProducts } from '@/components/home-section-data';
-import {
-    getBanners,
-    getCategories,
-    getProducts,
-    getStoreConfig,
-} from '@/lib/api';
+import { ClassicHome } from '@/components/home/templates/classic-home';
+import { DealsHome } from '@/components/home/templates/deals-home';
+import { EditorialHome } from '@/components/home/templates/editorial-home';
+import { MinimalHome } from '@/components/home/templates/minimal-home';
+import { ShowcaseHome } from '@/components/home/templates/showcase-home';
+import type { HomeTemplateProps } from '@/components/home/templates/shared';
+import { getStoreConfig } from '@/lib/api';
 import { getLang } from '@/lib/lang';
-import type { Banner, Category } from '@/lib/types';
+import { isHomeTemplate, type HomeTemplateId } from '@/lib/store-config';
 
-export default async function HomePage() {
-    const [config, lang, categories, latest, banners] = await Promise.all([
+const TEMPLATES: Record<
+    HomeTemplateId,
+    (props: HomeTemplateProps) => Promise<React.JSX.Element>
+> = {
+    classic: ClassicHome,
+    showcase: ShowcaseHome,
+    editorial: EditorialHome,
+    minimal: MinimalHome,
+    deals: DealsHome,
+};
+
+/**
+ * Home page. The layout is the template chosen in the dashboard
+ * (Settings → Home layout). `?template=<id>` shows another template without
+ * saving anything — used by the dashboard's live preview.
+ */
+export default async function HomePage({
+    searchParams,
+}: {
+    searchParams: Promise<{ template?: string }>;
+}) {
+    const [config, lang, { template }] = await Promise.all([
         getStoreConfig(),
         getLang(),
-        getCategories().catch(() => [] as Category[]),
-        getProducts({ limit: 12, sortBy: 'createdAt', sortOrder: 'DESC' }).catch(
-            () => null,
-        ),
-        getBanners().catch(() => [] as Banner[]),
+        searchParams,
     ]);
-    const homeSections = config.sections.filter(
-        (s) => s.enabled && s.page === 'home',
-    );
-    const sectionProducts = await resolveSectionProducts(
-        homeSections,
-        latest?.data ?? [],
-        getProducts,
-    );
-
-    return (
-        <div>
-            {/* Promo banners (carousel) — full-bleed hero with blurred backdrop */}
-            {banners.length > 0 && (
-                <BannerCarousel banners={banners} lang={lang} />
-            )}
-
-            {/* Trust / features strip */}
-            <FeaturesStrip lang={lang} freeOver={config.delivery.freeOver} />
-
-            {/* Ad slot — top of home */}
-            <AdSlot
-                location="home_top"
-                lang={lang}
-                className="mx-auto mt-6 max-w-6xl space-y-4 px-4"
-            />
-
-            {/* Sections (in the order configured in the dashboard) */}
-            {homeSections.map((section) => (
-                <SectionBlock
-                    key={section.id}
-                    section={section}
-                    lang={lang}
-                    categories={categories}
-                    products={sectionProducts.get(section.id) ?? []}
-                    columns={config.appearance.productColumns}
-                />
-            ))}
-
-            {/* Ad slot — middle/below sections */}
-            <AdSlot
-                location="home_middle"
-                lang={lang}
-                className="mx-auto my-10 max-w-6xl space-y-4 px-4"
-            />
-        </div>
-    );
+    const id = isHomeTemplate(template) ? template : config.homeTemplate;
+    const Template = TEMPLATES[id];
+    return <Template config={config} lang={lang} />;
 }

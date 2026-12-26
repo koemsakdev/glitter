@@ -266,12 +266,24 @@ export function MobileMenu({
                                     Icon,
                                     labelEn,
                                     labelKm,
+                                    external,
                                 }) => {
-                                    const active = isActive(href);
+                                    const active =
+                                        !external && isActive(href);
                                     return (
                                         <SheetClose asChild key={id}>
                                             <Link
                                                 href={href}
+                                                target={
+                                                    external
+                                                        ? '_blank'
+                                                        : undefined
+                                                }
+                                                rel={
+                                                    external
+                                                        ? 'noopener noreferrer'
+                                                        : undefined
+                                                }
                                                 aria-current={
                                                     active ? 'page' : undefined
                                                 }

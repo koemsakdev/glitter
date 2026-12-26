@@ -32,7 +32,7 @@ function colorName(v: { color: string | null }) {
 
 function variantLabel(lang: Lang, v: ProductVariant): string {
     const color = colorLabel(lang, colorName(v)) || v.color;
-    return [v.size, color].filter(Boolean).join(' · ') || v.variantSku;
+    return [v.size, color].filter(Boolean).join(' - ') || v.variantSku;
 }
 
 export function AddToCart({
@@ -322,7 +322,7 @@ export function AddToCart({
                 )}
                 {added && (
                     <p className="text-sm font-medium text-emerald-600">
-                        {tr(lang, 'added')} ·{' '}
+                        {tr(lang, 'added')} -{' '}
                         <Link href="/checkout" className="underline">
                             {tr(lang, 'viewCart')}
                         </Link>

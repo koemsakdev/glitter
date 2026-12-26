@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/api-client';
 import type {
     CreateOrderPayload,
     Order,
+    OrderInsights,
     OrderListResponse,
     OrderQuery,
     OrderStats,
@@ -46,6 +47,13 @@ export const orderApi = {
     async getById(id: string): Promise<Order> {
         const { data } = await apiClient.get<ApiEnvelope<Order>>(
             `/api/orders/${id}`,
+        );
+        return data.data;
+    },
+
+    async insights(id: string): Promise<OrderInsights> {
+        const { data } = await apiClient.get<ApiEnvelope<OrderInsights>>(
+            `/api/orders/${id}/insights`,
         );
         return data.data;
     },

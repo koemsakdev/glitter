@@ -403,7 +403,7 @@ export function ProductVariantsSection({
                                         <span className="text-sm font-medium">
                                             {[row.size, row.color]
                                                 .filter(Boolean)
-                                                .join(' · ')}
+                                                .join(' - ')}
                                         </span>
                                         <span className="ml-1 truncate font-mono text-[11px] text-muted-foreground">
                                             {row.variantSku}
@@ -489,7 +489,7 @@ export function ProductVariantsSection({
                                 label:
                                     [r.size, r.color]
                                         .filter(Boolean)
-                                        .join(' · ') || r.variantSku,
+                                        .join(' - ') || r.variantSku,
                                 colorHex: r.color ? r.colorHex : undefined,
                             }))}
                             initialStock={initialStock}

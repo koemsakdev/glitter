@@ -44,7 +44,7 @@ export class ProductVariantsService {
     assertVariantPrice(
       dto.priceOverride,
       product,
-      [dto.size, dto.color].filter(Boolean).join(' · ') || dto.variantSku,
+      [dto.size, dto.color].filter(Boolean).join(' - ') || dto.variantSku,
     );
 
     // Reject if the caller is trying to create a null/null variant manually.
@@ -125,7 +125,7 @@ export class ProductVariantsService {
       assertVariantPrice(
         v.priceOverride,
         product,
-        [v.size, v.color].filter(Boolean).join(' · ') || v.variantSku,
+        [v.size, v.color].filter(Boolean).join(' - ') || v.variantSku,
       );
     }
 
@@ -444,7 +444,7 @@ export class ProductVariantsService {
       assertVariantPrice(
         dto.priceOverride,
         variant.product,
-        [variant.size, variant.color].filter(Boolean).join(' · ') ||
+        [variant.size, variant.color].filter(Boolean).join(' - ') ||
           variant.variantSku,
       );
       variant.priceOverride =

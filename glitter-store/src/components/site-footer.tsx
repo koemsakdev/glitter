@@ -178,7 +178,7 @@ export function SiteFooter({
                                     aria-hidden
                                     className="text-zinc-300 dark:text-zinc-700"
                                 >
-                                    ·
+                                    -
                                 </span>
                             )}
                             {l.external ? (

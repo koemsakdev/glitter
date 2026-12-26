@@ -47,7 +47,7 @@ export function StatCard({
     const up = (trend ?? 0) >= 0;
     return (
         <div
-            className={`group relative overflow-hidden rounded-2xl border bg-linear-to-br p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl ${s.card}`}
+            className={`group relative overflow-hidden rounded-2xl border bg-linear-to-br p-4 transition-all sm:p-5 duration-200 hover:-translate-y-0.5 hover:shadow-xl ${s.card}`}
         >
             {/* Soft accent glow on hover */}
             <div
@@ -55,20 +55,20 @@ export function StatCard({
             />
 
             <div className="relative flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="min-w-0 flex-1">
+                    <p className="pr-10 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:pr-0">
                         {title}
                     </p>
-                    <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    <p className="mt-2 whitespace-nowrap text-[22px] font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
                         {typeof value === 'number'
                             ? value.toLocaleString()
                             : value}
                     </p>
                 </div>
                 <div
-                    className={`flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg ${s.iconTile}`}
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-white shadow-lg max-sm:absolute max-sm:right-0 max-sm:top-0 sm:size-11 sm:rounded-xl ${s.iconTile}`}
                 >
-                    <Icon className="size-5" />
+                    <Icon className="size-4 sm:size-5" />
                 </div>
             </div>
 
@@ -76,7 +76,7 @@ export function StatCard({
                 <div className="relative mt-3 flex items-center gap-2">
                     {trend != null && (
                         <span
-                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                            className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
                                 up
                                     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                                     : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'

@@ -229,7 +229,7 @@ function VariantPill({ variant }: { variant: BranchAvailability }) {
     const isOut = variant.quantityAvailable === 0;
     const isLow =
         variant.quantityAvailable > 0 && variant.quantityAvailable < 10;
-    const label = [variant.size, variant.color].filter(Boolean).join(' · ');
+    const label = [variant.size, variant.color].filter(Boolean).join(' - ');
 
     const border = isOut
         ? 'border-destructive/30 bg-destructive/5'

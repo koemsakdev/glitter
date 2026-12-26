@@ -17,6 +17,10 @@ import { getErrorMessage } from '@/lib/api-client';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import {
+    SettingsPageHeader,
+    settingsActionClass,
+} from '@/features/settings/components/settings-shared';
 
 const CONFIG_KEY = ['app-settings', 'store-config'] as const;
 
@@ -83,25 +87,19 @@ export default function HomeSettingsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-semibold">
-                            {t('settings.announce.title')}
-                        </h2>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                        {t('settings.announce.subtitle')}
-                    </p>
-                </div>
-                <Button
-                    onClick={() => openForm(null)}
-                    className="bg-pink-400 text-white hover:bg-pink-500 dark:bg-pink-700 dark:text-pink-200 dark:hover:bg-pink-800"
-                >
-                    <Plus className="size-4" />
-                    {t('settings.announce.add')}
-                </Button>
-            </div>
+            <SettingsPageHeader
+                title={t('settings.announce.title')}
+                description={t('settings.announce.subtitle')}
+                action={
+                    <Button
+                        onClick={() => openForm(null)}
+                        className={settingsActionClass}
+                    >
+                        <Plus className="size-4" />
+                        {t('settings.announce.add')}
+                    </Button>
+                }
+            />
 
             {announcements.length === 0 ? (
                 <div className="rounded-xl border border-dashed py-16 text-center">

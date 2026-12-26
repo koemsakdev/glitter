@@ -311,7 +311,7 @@ export function OrderCreateForm() {
                                                                                 Boolean,
                                                                             )
                                                                             .join(
-                                                                                ' · ',
+                                                                                ' - ',
                                                                             ) ||
                                                                             line.variantSku}
                                                                     </span>

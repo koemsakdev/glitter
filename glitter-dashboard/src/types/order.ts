@@ -80,6 +80,26 @@ export interface Order {
 
 export type OrderListItem = Omit<Order, 'items' | 'payments'>;
 
+/** Extra context for the order page (GET /api/orders/:id/insights). */
+export interface OrderInsights {
+    customer: {
+        matchedBy: 'account' | 'phone';
+        orders: number;
+        spent: number;
+        firstOrderAt: string | null;
+        lastOrderAt: string | null;
+        recent: {
+            id: string;
+            orderNumber: string;
+            status: OrderStatus;
+            grandTotal: number;
+            createdAt: string;
+        }[];
+    } | null;
+    /** Sellable stock now at the order's branch, by variant id. */
+    stock: Record<string, number>;
+}
+
 export interface OrderListResponse {
     data: OrderListItem[];
     total: number;

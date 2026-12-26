@@ -8,7 +8,10 @@ import {
     AssistantIcon,
     type AssistantIconId,
 } from '@/features/settings/components/assistant-icons';
-import { SettingsCard } from '@/features/settings/components/settings-shared';
+import {
+    SettingsCard,
+    SettingsPageHeader,
+} from '@/features/settings/components/settings-shared';
 import { StorePhonePreview } from '@/features/settings/components/store-phone-preview';
 import {
     ASSISTANT_ICONS,
@@ -116,11 +119,10 @@ export default function AssistantSettingsPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold">
-                    {t('settings.assistant.title')}
-                </h2>
-            </div>
+            <SettingsPageHeader
+                title={t('settings.assistant.title')}
+                description={t('settings.desc.assistant')}
+            />
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <div className="space-y-6">

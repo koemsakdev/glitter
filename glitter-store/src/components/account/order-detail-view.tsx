@@ -94,7 +94,7 @@ function toOrderInfo(order: OrderDetail): OrderInfo {
                 it.color && !it.color.startsWith('#') ? it.color : null;
             return {
                 name: it.productName,
-                variant: [it.size, colorName].filter(Boolean).join(' · '),
+                variant: [it.size, colorName].filter(Boolean).join(' - '),
                 colorHex: it.color?.startsWith('#') ? it.color : null,
                 size: it.size,
                 colorName,
@@ -317,7 +317,7 @@ export function OrderDetailView({
                                 : null;
                         const variant = [it.size, colorName]
                             .filter(Boolean)
-                            .join(' · ');
+                            .join(' - ');
                         const img = fileUrl(it.productImageUrl);
                         return (
                             <div
@@ -349,7 +349,7 @@ export function OrderDetailView({
                                             />
                                         )}
                                         <span>
-                                            {variant ? `${variant} · ` : ''}
+                                            {variant ? `${variant} - ` : ''}
                                             {tr(lang, 'qty')} {it.quantity} ×{' '}
                                             {formatPrice(it.unitPrice)}
                                         </span>

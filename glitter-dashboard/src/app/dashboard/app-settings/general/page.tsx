@@ -1,15 +1,17 @@
 "use client";
 
-import { SafeImg } from '@/components/ui/safe-image';
+import { SafeImg } from "@/components/ui/safe-image";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { ResponsiveModal } from "@/components/responsive-modal";
 import { Button } from "@/components/ui/button";
-import { BilingualField } from "@/features/settings/components/settings-shared";
+import {
+  BilingualField,
+  SettingsPageHeader,
+} from "@/features/settings/components/settings-shared";
 import { LogoFormDialog } from "@/features/settings/components/logo-form-dialog";
-import { DeliveryConfigCard } from "@/features/settings/components/delivery-config-card";
 import { LoadingScreen } from "@/components/feedback/loading-screen";
 import {
   useSaveStoreConfig,
@@ -131,9 +133,10 @@ export default function GeneralSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2">
-        <h2 className="text-lg font-semibold">{t("settings.general.title")}</h2>
-      </div>
+      <SettingsPageHeader
+        title={t("settings.general.title")}
+        description={t("settings.desc.general")}
+      />
 
       {/* Logo list */}
       <div className="rounded-xl border bg-card">
@@ -291,14 +294,6 @@ export default function GeneralSettingsPage() {
         })}
       </div>
 
-      {/* Delivery, regions & payment options (ABA credentials are configured
-          inside each ABA-based payment option). */}
-      <DeliveryConfigCard
-        value={config.delivery}
-        saving={save.isPending}
-        onChange={(delivery) => persist({ delivery })}
-      />
-
       {editing && (
         <EditDialog
           key={editing.enKey}
@@ -448,7 +443,11 @@ function LogoShapeControl({
           style={{ borderRadius: `${value}%` }}
         >
           {logoSrc ? (
-            <SafeImg src={logoSrc} alt="" className="size-full object-contain" />
+            <SafeImg
+              src={logoSrc}
+              alt=""
+              className="size-full object-contain"
+            />
           ) : (
             <span className="text-lg font-bold text-pink-500">{initial}</span>
           )}

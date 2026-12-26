@@ -69,11 +69,11 @@ export function BrandStrip({
                                     tabIndex={copy ? -1 : undefined}
                                     className="group flex w-56 items-center gap-3 rounded-2xl border border-b-0 border-zinc-200 bg-linear-to-b from-zinc-50 to-zinc-100/70 p-3 transition-colors hover:border-(--brand)/40 sm:w-64 dark:border-zinc-700/80 dark:from-zinc-800 dark:to-zinc-900"
                                 >
-                                    <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-black/5">
+                                    <span className="block size-14 shrink-0 overflow-hidden rounded-sm">
                                         <SafeImg
                                             src={fileUrl(b.logoUrl) ?? ''}
                                             alt=""
-                                            className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                                            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
                                         />
                                     </span>
                                     <span className="min-w-0 flex-1">

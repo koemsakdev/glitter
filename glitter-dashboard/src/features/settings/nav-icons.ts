@@ -6,8 +6,11 @@ import {
     Gift,
     Heart,
     Home,
+    BookOpen,
     Info,
     LayoutGrid,
+    Link2,
+    Mail,
     MapPin,
     Package,
     Phone,
@@ -17,6 +20,8 @@ import {
     Star,
     Store,
     Tag,
+    Truck,
+    Watch,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -45,6 +50,11 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
     shirt: Shirt,
     crown: Crown,
     flame: Flame,
+    link: Link2,
+    mail: Mail,
+    truck: Truck,
+    'book-open': BookOpen,
+    watch: Watch,
 };
 
 export const NAV_ICON_NAMES = Object.keys(NAV_ICONS).filter(

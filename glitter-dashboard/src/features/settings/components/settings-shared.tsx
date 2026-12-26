@@ -227,19 +227,71 @@ export function SettingsPage({
     );
 }
 
+/**
+ * Standard header for every App Settings page: title, one-line description
+ * and (optionally) the page's main action on the right.
+ */
+export function SettingsPageHeader({
+    title,
+    description,
+    action,
+    badge,
+}: {
+    title: string;
+    description?: ReactNode;
+    action?: ReactNode;
+    /** Small status next to the title (e.g. "Saving…"). */
+    badge?: ReactNode;
+}) {
+    return (
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                    <h2 className="text-lg font-semibold tracking-tight">
+                        {title}
+                    </h2>
+                    {badge}
+                </div>
+                {description && (
+                    <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+                        {description}
+                    </p>
+                )}
+            </div>
+            {action && <div className="flex shrink-0 gap-2">{action}</div>}
+        </div>
+    );
+}
+
+/** Pink primary button used for each settings page's main action. */
+export const settingsActionClass =
+    'bg-pink-500 text-white hover:bg-pink-600 dark:bg-pink-700 dark:text-pink-100 dark:hover:bg-pink-800';
+
 export function SettingsCard({
     title,
+    description,
+    action,
     children,
 }: {
     title: string;
+    description?: ReactNode;
+    action?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <div className="rounded-lg border bg-card">
-            <div className="border-b px-6 py-4">
-                <h2 className="text-base font-semibold">{title}</h2>
+        <div className="rounded-xl border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 sm:px-6">
+                <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{title}</h2>
+                    {description && (
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            {description}
+                        </p>
+                    )}
+                </div>
+                {action}
             </div>
-            <div className="space-y-4 p-6">{children}</div>
+            <div className="space-y-4 p-5 sm:p-6">{children}</div>
         </div>
     );
 }

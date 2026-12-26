@@ -287,7 +287,7 @@ export function readableValue(
                     ([k, v]) =>
                         `${fieldLabel(k, lang)}: ${readableValue(k, v, refs, lang).text}`,
                 )
-                .join(' · '),
+                .join(' - '),
         };
     }
     // Enum-like values: "out_of_stock" → "Out of stock".

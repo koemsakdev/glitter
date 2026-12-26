@@ -96,7 +96,7 @@ const DEFAULT_HOURS: Hours = {
     close: '20:00',
 };
 
-/** "Mon–Sun · 09:00–20:00", "Mon–Fri · …", "Mon, Wed, Fri · …" */
+/** "Mon–Sun - 09:00–20:00", "Mon–Fri - …", "Mon, Wed, Fri - …" */
 function formatHours(h: Hours): string {
     const on = DAYS.filter((_, i) => h.days[i]);
     if (on.length === 0) return '';
@@ -116,12 +116,12 @@ function formatHours(h: Hours): string {
             start = -1;
         }
     }
-    return `${parts.join(', ')} · ${h.open}–${h.close}`;
+    return `${parts.join(', ')} - ${h.open}–${h.close}`;
 }
 
 /** Reads text written by formatHours back into the picker (else defaults). */
 function parseHours(text: string | null | undefined): Hours | null {
-    const m = text?.match(/^(.+?)\s*·\s*(\d{2}:\d{2})–(\d{2}:\d{2})$/);
+    const m = text?.match(/^(.+?)\s+[·-]\s+(\d{2}:\d{2})–(\d{2}:\d{2})$/);
     if (!m) return null;
     const days = DAYS.map(() => false);
     for (const part of m[1].split(',').map((p) => p.trim())) {

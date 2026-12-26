@@ -72,12 +72,12 @@ function withinAspectRange(
 }
 
 const MODES: { value: Mode; key: TranslationKey; icon: typeof Upload }[] = [
-    { value: 'upload', key: 'ad.image.upload', icon: Upload },
-    { value: 'url', key: 'ad.image.url', icon: Link2 },
-    { value: 'library', key: 'ad.image.library', icon: Library },
+    { value: 'upload', key: 'banner.image.upload', icon: Upload },
+    { value: 'url', key: 'banner.image.url', icon: Link2 },
+    { value: 'library', key: 'banner.image.library', icon: Library },
 ];
 
-export function AdImageField({
+export function BannerImageField({
     value,
     onChange,
     minAspect,
@@ -129,7 +129,7 @@ export function AdImageField({
                 const { width, height } = await readImageSize(src ?? url);
                 if (!withinAspectRange(width, height, aMin, aMax)) {
                     toast({
-                        title: t('ad.image.aspectWarn').replace(
+                        title: t('banner.image.aspectWarn').replace(
                             '{size}',
                             `${width}×${height}`,
                         ),
@@ -143,7 +143,7 @@ export function AdImageField({
 
     function rejectAspect(width: number, height: number) {
         toast({
-            title: t('ad.image.aspectError').replace(
+            title: t('banner.image.aspectError').replace(
                 '{size}',
                 `${width}×${height}`,
             ),
@@ -177,7 +177,7 @@ export function AdImageField({
             onChange(result.url);
         } catch (error) {
             toast({
-                title: t('ad.image.uploadFailed'),
+                title: t('banner.image.uploadFailed'),
                 description: getErrorMessage(error),
                 variant: 'destructive',
             });
@@ -201,10 +201,10 @@ export function AdImageField({
             />
 
             <div className="flex items-center justify-between gap-2">
-                <label className="text-sm font-medium">{t('ad.image')}</label>
+                <label className="text-sm font-medium">{t('banner.image')}</label>
                 {hasAspect && (
                     <span className="text-[11px] font-medium text-muted-foreground">
-                        {t('ad.image.aspectHint')}
+                        {t('banner.image.aspectHint')}
                     </span>
                 )}
             </div>
@@ -258,7 +258,7 @@ export function AdImageField({
                         <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
                             <Loader2 className="size-6 animate-spin text-pink-500" />
                             <span className="text-xs">
-                                {t('ad.image.uploading')}
+                                {t('banner.image.uploading')}
                             </span>
                         </div>
                     ) : preview ? (
@@ -299,7 +299,7 @@ export function AdImageField({
                                 {t('settings.banner.clickUpload')}
                             </span>
                             <span className="text-[11px]">
-                                {t('ad.image.formats')}
+                                {t('banner.image.formats')}
                             </span>
                         </div>
                     )}
@@ -335,7 +335,7 @@ export function AdImageField({
                         </div>
                     ) : (library.data ?? []).length === 0 ? (
                         <p className="py-6 text-center text-xs text-muted-foreground">
-                            {t('ad.image.libraryEmpty')}
+                            {t('banner.image.libraryEmpty')}
                         </p>
                     ) : (
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

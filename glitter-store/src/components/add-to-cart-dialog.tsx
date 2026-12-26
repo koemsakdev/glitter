@@ -33,7 +33,7 @@ function colorName(v: { color: string | null }) {
 }
 function variantLabel(lang: Lang, v: ProductVariant): string {
     const color = colorLabel(lang, colorName(v)) || v.color;
-    return [v.size, color].filter(Boolean).join(' · ') || v.variantSku;
+    return [v.size, color].filter(Boolean).join(' - ') || v.variantSku;
 }
 
 /**

@@ -7,6 +7,11 @@ import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { LoadingScreen } from "@/components/feedback/loading-screen";
 import { ThemeFormDialog } from "@/features/settings/components/theme-form-dialog";
+import { AppearanceSettings } from "@/features/settings/components/appearance-settings";
+import {
+  SettingsCard,
+  SettingsPageHeader,
+} from "@/features/settings/components/settings-shared";
 import {
   useSaveStoreConfig,
   useStoreConfig,
@@ -92,88 +97,88 @@ export default function ThemeSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold">
-              {t("settings.theme.title")}
-            </h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {t("settings.theme.subtitle")}
-          </p>
-        </div>
-        <Button
-          onClick={() => openForm(null)}
-          className="bg-pink-400 text-white hover:bg-pink-500 dark:bg-pink-700 dark:text-pink-200 dark:hover:bg-pink-800"
-        >
-          <Plus className="size-4" />
-          {t("settings.theme.add")}
-        </Button>
-      </div>
+      <SettingsPageHeader
+        title={t("settings.tab.theme")}
+        description={t("settings.desc.style")}
+      />
 
-      <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {themes.map((theme) => {
-          const active = theme.id === activeThemeId;
-          return (
-            <div
-              key={theme.id}
-              className={`flex items-center gap-3 rounded-xl border bg-card p-3 shadow-2xs ${
-                active ? "border-pink-300/75 dark:border-pink-700/75 border-dashed" : ""
-              }`}
-            >
-              <span
-                className="size-10 shrink-0 rounded-lg border border-border"
-                style={{ backgroundColor: theme.color }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{theme.name}</p>
-                <p className="truncate font-mono text-xs text-muted-foreground">
-                  {theme.color}
-                </p>
-              </div>
+      <SettingsCard
+        title={t("settings.theme.title")}
+        description={t("settings.theme.subtitle")}
+        action={
+          <Button size="sm" variant="outline" onClick={() => openForm(null)}>
+            <Plus className="size-4" />
+            {t("settings.theme.add")}
+          </Button>
+        }
+      >
+        <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {themes.map((theme) => {
+            const active = theme.id === activeThemeId;
+            return (
+              <div
+                key={theme.id}
+                className={`flex items-center gap-3 rounded-xl border bg-card p-3 shadow-2xs ${
+                  active
+                    ? "border-pink-300/75 dark:border-pink-700/75 border-dashed"
+                    : ""
+                }`}
+              >
+                <span
+                  className="size-10 shrink-0 rounded-lg border border-border"
+                  style={{ backgroundColor: theme.color }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{theme.name}</p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">
+                    {theme.color}
+                  </p>
+                </div>
 
-              {active ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-100 px-2.5 py-1 text-xs font-medium text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">
-                  <span className="size-1.5 rounded-full bg-pink-500 dark:bg-pink-400" />
-                  {t("settings.theme.active")}
-                </span>
-              ) : (
+                {active ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-100 px-2.5 py-1 text-xs font-medium text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">
+                    <span className="size-1.5 rounded-full bg-pink-500 dark:bg-pink-400" />
+                    {t("settings.theme.active")}
+                  </span>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => persist(themes, theme.id)}
+                  >
+                    {t("settings.theme.setActive")}
+                  </Button>
+                )}
+
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => persist(themes, theme.id)}
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-muted-foreground hover:text-foreground"
+                  onClick={() => openForm(theme)}
                 >
-                  {t("settings.theme.setActive")}
+                  <Pencil className="size-4" />
                 </Button>
-              )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  disabled={themes.length <= 1}
+                  title={
+                    themes.length <= 1
+                      ? t("settings.theme.keepOne")
+                      : t("common.delete")
+                  }
+                  onClick={() => setDeleting(theme)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </SettingsCard>
 
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-foreground"
-                onClick={() => openForm(theme)}
-              >
-                <Pencil className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                disabled={themes.length <= 1}
-                title={
-                  themes.length <= 1
-                    ? t("settings.theme.keepOne")
-                    : t("common.delete")
-                }
-                onClick={() => setDeleting(theme)}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-          );
-        })}
-      </div>
+      <AppearanceSettings />
 
       <ThemeFormDialog
         key={formKey}

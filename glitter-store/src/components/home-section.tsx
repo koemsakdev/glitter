@@ -38,7 +38,10 @@ export function SectionBlock({
     if (section.type === 'categories') {
         if (categories.length === 0) return null;
         return (
-            <section className="mx-auto max-w-6xl px-4 py-8">
+            <section
+                data-section-id={section.id}
+                className="mx-auto max-w-6xl scroll-mt-24 px-4 py-8"
+            >
                 <div className="flex items-center justify-between">
                     <h2 className="flex items-center gap-2.5 text-lg font-bold text-zinc-900 dark:text-zinc-50">
                         <span className="h-5 w-1 rounded-full bg-(--brand)" />
@@ -104,7 +107,10 @@ export function SectionBlock({
                 : '/products';
 
     return (
-        <section className="mx-auto max-w-6xl px-4 py-6">
+        <section
+            data-section-id={section.id}
+            className="mx-auto max-w-6xl scroll-mt-24 px-4 py-6"
+        >
             <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2.5 text-lg font-bold text-zinc-900 dark:text-zinc-50">
                     <span className="h-5 w-1 rounded-full bg-(--brand)" />

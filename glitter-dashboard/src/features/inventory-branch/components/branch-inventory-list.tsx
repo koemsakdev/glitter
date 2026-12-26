@@ -156,7 +156,7 @@ function ProductInventoryCard({
                         </Link>
                         <p className="truncate text-xs text-muted-foreground">
                             <span className="font-mono">{product.sku}</span>
-                            <span className="mx-1.5">·</span>
+                            <span className="mx-1.5">-</span>
                             {product.variants.length}{' '}
                             {t('branch.inventory.variantCount')}
                         </p>
@@ -209,7 +209,7 @@ function VariantPill({ variant }: { variant: BranchInventoryVariantRow }) {
     const available = variant.quantityAvailable;
     const isOut = available === 0;
     const isLow = available > 0 && available < 10;
-    const label = [variant.size, variant.color].filter(Boolean).join(' · ');
+    const label = [variant.size, variant.color].filter(Boolean).join(' - ');
 
     const border = isOut
         ? 'border-destructive/30 bg-destructive/5'

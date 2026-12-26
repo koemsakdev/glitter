@@ -239,7 +239,7 @@ export function OrderItemPicker({ branchId, onAdd }: OrderItemPickerProps) {
                                 const label =
                                     [v.size, v.color]
                                         .filter(Boolean)
-                                        .join(' · ') || v.variantSku;
+                                        .join(' - ') || v.variantSku;
                                 const avail = branchId
                                     ? (availByVariant.get(v.id) ?? 0)
                                     : null;

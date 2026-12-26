@@ -292,7 +292,7 @@ export default function PromotionsPage() {
                                                 </span>
                                                 {v.minSpend > 0 && (
                                                     <span className="text-muted-foreground">
-                                                        {' · '}
+                                                        {' - '}
                                                         {t(
                                                             'voucher.minSpendShort',
                                                         )}{' '}
@@ -303,7 +303,7 @@ export default function PromotionsPage() {
                                                     !!v.maxDiscount &&
                                                     v.maxDiscount > 0 && (
                                                         <span className="text-muted-foreground">
-                                                            {' · '}
+                                                            {' - '}
                                                             {t(
                                                                 'voucher.capShort',
                                                             )}{' '}

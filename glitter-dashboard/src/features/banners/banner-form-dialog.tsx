@@ -13,7 +13,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { AdImageField } from '@/features/advertisements/ad-image-field';
+import { BannerImageField } from '@/features/banners/banner-image-field';
 import {
     BilingualField,
     inputClass,
@@ -39,8 +39,8 @@ const STATUS_LABEL: Record<BannerStatus, TranslationKey> = {
 const PLACEMENT_LABEL: Record<BannerPlacement, TranslationKey> = {
     home_hero: 'banner.placement.home_hero',
     home_secondary: 'banner.placement.home_secondary',
-    category_top: 'banner.placement.category_top',
-    checkout: 'banner.placement.checkout',
+    home_top: 'banner.placement.home_top',
+    home_middle: 'banner.placement.home_middle',
 };
 
 function toDateInput(value: string | null | undefined): string {
@@ -137,7 +137,7 @@ export function BannerFormDialog({
                 </div>
 
                 <div className="space-y-4 px-6 pb-2">
-                    <AdImageField
+                    <BannerImageField
                         value={imageUrl}
                         onChange={setImageUrl}
                         minAspect={2.5}

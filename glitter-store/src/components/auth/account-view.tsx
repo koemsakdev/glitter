@@ -588,7 +588,7 @@ export function AccountView({
                                                     a.landmark,
                                                 ]
                                                     .filter(Boolean)
-                                                    .join(' · ')}
+                                                    .join(' - ')}
                                             </span>
                                         }
                                         right={

@@ -23,6 +23,7 @@ import {
 
 import { GenerateProductInfoDto } from './dto/generate-product-info.dto';
 import { GenerateAboutDto } from './dto/generate-about.dto';
+import { GenerateHeroDto } from './dto/generate-hero.dto';
 
 interface GenerateInfoResponse {
   data: {
@@ -90,6 +91,19 @@ export class AiController {
   @ApiBody({ type: GenerateAboutDto })
   async generateAbout(@Body() dto: GenerateAboutDto) {
     return { data: await this.aiService.generateAbout(dto) };
+  }
+
+  /**
+   * Draft the home page headline text (EN+KM) for the Editorial/Minimal layouts
+   * POST /ai/hero
+   */
+  @RequirePermission('storefront.manage')
+  @Post('hero')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Draft the home page headline text with AI' })
+  @ApiBody({ type: GenerateHeroDto })
+  async generateHero(@Body() dto: GenerateHeroDto) {
+    return { data: await this.aiService.generateHero(dto) };
   }
 
   @RequirePermission('products.edit')

@@ -166,7 +166,7 @@ export function RelatedProductsSection({
                                     {p.nameEn}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
-                                    {p.sku} · {formatPrice(p.price)}
+                                    {p.sku} - {formatPrice(p.price)}
                                 </p>
                             </div>
                             <button
@@ -283,7 +283,7 @@ export function RelatedProductsSection({
                                                         {p.nameEn}
                                                     </span>
                                                     <span className="block truncate text-xs text-muted-foreground">
-                                                        {p.sku} ·{' '}
+                                                        {p.sku} -{' '}
                                                         {formatPrice(p.price)}
                                                     </span>
                                                 </span>

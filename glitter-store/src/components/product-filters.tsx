@@ -498,7 +498,7 @@ export function ProductFilters({
                         <h3 className="mt-6 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                             {labels.brands}
                             {pBrands.length > 0 &&
-                                ` · ${pBrands.length} ${labels.selected}`}
+                                ` - ${pBrands.length} ${labels.selected}`}
                         </h3>
                         <div className="mt-2 flex flex-wrap gap-2">
                             {brands.map((b) => {

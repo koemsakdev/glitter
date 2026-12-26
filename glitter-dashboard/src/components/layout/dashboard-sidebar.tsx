@@ -132,7 +132,7 @@ export function DashboardSidebar() {
                                         return (
                                             <SidebarMenuItem key={item.href}>
                                                 <SidebarMenuButton
-                                                    tooltip={`${label} · ${t('nav.comingSoon')}`}
+                                                    tooltip={`${label} - ${t('nav.comingSoon')}`}
                                                     disabled
                                                     aria-disabled="true"
                                                     className="relative h-9 cursor-not-allowed rounded-md opacity-60 hover:bg-transparent! hover:text-current!"

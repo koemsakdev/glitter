@@ -13,6 +13,7 @@ export function NavLink({
     target,
     rel,
     title,
+    navId,
 }: {
     href: string;
     children: ReactNode;
@@ -20,6 +21,8 @@ export function NavLink({
     target?: string;
     rel?: string;
     title?: string;
+    /** Lets the dashboard preview point at this link. */
+    navId?: string;
 }) {
     const pathname = usePathname();
     const active =
@@ -31,6 +34,7 @@ export function NavLink({
             target={target}
             rel={rel}
             title={title}
+            data-nav-id={navId}
             aria-current={active ? 'page' : undefined}
             className={cn(
                 'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors',

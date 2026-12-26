@@ -10,6 +10,7 @@ import { MobileBottomNav } from '@/components/mobile-bottom-nav';
 import { CartToast } from '@/components/cart-toast';
 import { ChatWidget } from '@/components/assistant/chat-widget';
 import { LiveUpdates } from '@/components/live-updates';
+import { PreviewBridge } from '@/components/preview-bridge';
 import { MaintenanceScreen } from '@/components/maintenance-screen';
 import { MaintenancePreview } from '@/components/maintenance-preview';
 import { PageTransition } from '@/components/page-transition';
@@ -44,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
         title: {
             default: `${name} — Beauty & Glitter Shop`,
-            template: `%s · ${name}`,
+            template: `%s - ${name}`,
         },
         description: config.taglineEn || 'Beauty & glitter, Phnom Penh.',
         // Use the brand logo (set in the dashboard) as the favicon / app icon.
@@ -141,6 +142,7 @@ export default async function RootLayout({
                     <WishlistProvider>
                         <CartProvider>
                         <LiveUpdates />
+                        <PreviewBridge />
                         {/* Desktop-only web header (hidden below md on its own
                             root); on mobile every screen reads like a native app
                             via MobileHeader below. */}

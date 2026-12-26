@@ -28,7 +28,7 @@ export default function LoginPage() {
             <div className="relative z-10 w-full max-w-md">
                 <LoginForm />
                 <p className="mt-6 text-center text-xs text-muted-foreground">
-                    © 2026 Glitter Shop · All rights reserved
+                    © 2026 Glitter Shop - All rights reserved
                 </p>
             </div>
         </div>

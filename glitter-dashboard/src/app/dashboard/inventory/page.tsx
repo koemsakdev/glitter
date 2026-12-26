@@ -268,7 +268,7 @@ export default function InventoryPage() {
                                                     <span className="font-mono">
                                                         {product.sku}
                                                     </span>{' '}
-                                                    ·{' '}
+                                                    -{' '}
                                                     {t(
                                                         'inventory.variantsN',
                                                     ).replace(
@@ -430,7 +430,7 @@ function VariantRow({
     const swatch = variant.colorHex ?? undefined;
     const colorName =
         variant.color && !variant.color.startsWith('#') ? variant.color : null;
-    const label = [variant.size, colorName].filter(Boolean).join(' · ');
+    const label = [variant.size, colorName].filter(Boolean).join(' - ');
     const out = variant.quantityAvailable <= 0;
     const low = !out && variant.quantityAvailable <= LOW_STOCK_THRESHOLD;
 
@@ -504,7 +504,7 @@ function AdjustStockModal({
 
     const colorName =
         variant.color && !variant.color.startsWith('#') ? variant.color : null;
-    const label = [variant.size, colorName].filter(Boolean).join(' · ');
+    const label = [variant.size, colorName].filter(Boolean).join(' - ');
 
     function save() {
         setStock.mutate(
@@ -546,7 +546,7 @@ function AdjustStockModal({
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                         {productName}
-                        {label ? ` · ${label}` : ''}
+                        {label ? ` - ${label}` : ''}
                     </p>
                 </div>
                 <div className="space-y-4 px-6 py-4">

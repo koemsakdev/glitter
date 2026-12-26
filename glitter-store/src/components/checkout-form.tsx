@@ -94,14 +94,15 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 // Persist an in-progress KHQR session so a page refresh doesn't lose the QR.
 const KHQR_STORE_KEY = "glitter_aba_khqr";
 
-/** Drop raw hex colour codes from a variant label (e.g. "L · #FFFFFF" → "L"),
+/** Drop raw hex colour codes from a variant label (e.g. "L - #FFFFFF" → "L"),
  *  since a hex string isn't meaningful to a customer on a receipt. */
 function cleanVariantLabel(label: string): string {
   return label
-    .split("·")
+    // Old saved carts used " · " between parts, newer ones use " - ".
+    .split(/\s+[·-]\s+/)
     .map((t) => t.trim())
     .filter((t) => t && !/^#?[0-9a-fA-F]{3,8}$/.test(t))
-    .join(" · ");
+    .join(" - ");
 }
 
 /** Red outline for a field that needs fixing. */
@@ -1485,7 +1486,7 @@ export function CheckoutForm({
                             {minFee <= 0
                               ? tr(lang, "coFreeDelivery")
                               : `${tr(lang, "coFrom")} ${formatPrice(minFee)}`}
-                            {` · ${opts.length} ${tr(lang, "coOptions")}`}
+                            {` - ${opts.length} ${tr(lang, "coOptions")}`}
                           </span>
                         )}
                       </span>
@@ -1642,8 +1643,8 @@ export function CheckoutForm({
                         <MapPin className="mt-0.5 size-4 shrink-0 text-(--brand)" />
                         <span className="min-w-0 text-sm">
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                            {a.label ? `${a.label} · ` : ""}
-                            {a.recipientName} · {a.recipientPhone}
+                            {a.label ? `${a.label} - ` : ""}
+                            {a.recipientName} - {a.recipientPhone}
                           </span>
                           <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">
                             {[a.streetAddress, a.landmark]
@@ -1894,7 +1895,7 @@ export function CheckoutForm({
                         <span className="font-mono">{appliedCode}</span>
                         {voucherName && (
                           <span className="truncate text-emerald-600/80 dark:text-emerald-300/70">
-                            · {voucherName}
+                            - {voucherName}
                           </span>
                         )}
                       </span>
@@ -2025,7 +2026,7 @@ export function CheckoutForm({
                   ) : (
                     <>
                       {tr(lang, "placeOrder")}
-                      <span className="opacity-60">·</span>
+                      <span className="opacity-60">-</span>
                       {formatPrice(grandTotal)}
                       <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                     </>

@@ -30,7 +30,7 @@ export function describeNotification(n: AppNotification, lang: Lang): string {
     const d = n.data ?? {};
     const num = String(d.orderNumber ?? '');
     if (n.type === 'order_status' && d.status) {
-        return `${num} · ${orderStatusLabel(lang, String(d.status))}`;
+        return `${num} - ${orderStatusLabel(lang, String(d.status))}`;
     }
     if (n.type === 'review_new') return String(d.productName ?? '');
     return num;

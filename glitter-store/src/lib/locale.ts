@@ -8,6 +8,21 @@ export function pick(lang: Lang, en: string, km: string): string {
 /** Static UI strings (non-config). */
 const DICT: Record<Lang, Record<string, string>> = {
     en: {
+        // Home templates
+        editorsPick: "Editor's pick",
+        newIn: 'New in',
+        exploreCollection: 'Explore the collection',
+        searchBtn: 'Search',
+        heroFallbackTitle: 'Style that shines, every day',
+        heroFallbackSub: 'Bags, shoes, jewellery and fashion from the brands you love — order online or visit us in store.',
+        homeSearchHint: 'Search bags, shoes, jewellery…',
+        browseByCategory: 'Browse by category',
+        onSaleNow: 'On sale now',
+        upToOff: 'Up to {n}% off',
+        seeAllDeals: 'See all deals',
+        dealsLead: 'Hot deals this week',
+        dealsLeadSub: 'Discounts, vouchers and best sellers — all in one place.',
+        shopDeals: 'Shop deals',
         chatTitle: 'Shopping Assistant',
         cropTitle: 'Crop your photo',
         cropHint: 'Drag to move, zoom with the slider or pinch. Press Fit to keep the whole photo.',
@@ -683,6 +698,21 @@ const DICT: Record<Lang, Record<string, string>> = {
         searchClose: 'Close',
     },
     km: {
+        // Home templates
+        editorsPick: 'ជម្រើសពិសេស',
+        newIn: 'ទើបមកដល់',
+        exploreCollection: 'មើលផលិតផលទាំងអស់',
+        searchBtn: 'ស្វែងរក',
+        heroFallbackTitle: 'រចនាប័ទ្មដែលភ្លឺស្វាង រៀងរាល់ថ្ងៃ',
+        heroFallbackSub: 'កាបូប ស្បែកជើង គ្រឿងអលង្ការ និងសម្លៀកបំពាក់ពីម៉ាកដែលអ្នកស្រលាញ់ — បញ្ជាទិញតាមអនឡាញ ឬមកហាងផ្ទាល់។',
+        homeSearchHint: 'ស្វែងរកកាបូប ស្បែកជើង គ្រឿងអលង្ការ…',
+        browseByCategory: 'រកមើលតាមប្រភេទ',
+        onSaleNow: 'កំពុងបញ្ចុះតម្លៃឥឡូវនេះ',
+        upToOff: 'បញ្ចុះរហូតដល់ {n}%',
+        seeAllDeals: 'មើលការបញ្ចុះតម្លៃទាំងអស់',
+        dealsLead: 'ការបញ្ចុះតម្លៃពិសេសសប្តាហ៍នេះ',
+        dealsLeadSub: 'ការបញ្ចុះតម្លៃ ប័ណ្ណ និងផលិតផលលក់ដាច់ — នៅកន្លែងតែមួយ។',
+        shopDeals: 'ទិញទំនិញបញ្ចុះតម្លៃ',
         chatTitle: 'ជំនួយការហាង',
         cropTitle: 'កាត់រូបរបស់អ្នក',
         cropHint: 'អូសដើម្បីផ្លាស់ទី ប្រើរបារ ឬចាប់ពង្រីក ដើម្បីពង្រីក។',

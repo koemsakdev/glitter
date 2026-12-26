@@ -21,7 +21,6 @@ const KEY_MAP: Record<string, string[][]> = {
     pages: [['pages']],
     reviews: [['reviews']],
     shipments: [['shipments'], ['orders']],
-    advertisements: [['advertisements']],
     wishlists: [['wishlists']],
     colors: [['colors']],
     badges: [['badges'], ['products']],

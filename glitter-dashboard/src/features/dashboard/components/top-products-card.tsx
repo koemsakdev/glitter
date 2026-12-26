@@ -13,6 +13,8 @@ interface TopProductsCardProps {
     subtitle: string;
     countLabel: string;
     products: TopProduct[];
+    /** Message when nothing sold in the period. */
+    emptyLabel?: string;
 }
 
 export function TopProductsCard({
@@ -20,6 +22,7 @@ export function TopProductsCard({
     subtitle,
     countLabel,
     products,
+    emptyLabel,
 }: TopProductsCardProps) {
     const { t, language } = useI18n();
 
@@ -34,7 +37,7 @@ export function TopProductsCard({
                 <div className="flex flex-col items-center justify-center gap-2 py-12">
                     <Package className="size-8 text-muted-foreground/40" />
                     <p className="text-sm text-muted-foreground">
-                        {t('dashboard.recentProducts.empty')}
+                        {emptyLabel ?? t('dashboard.recentProducts.empty')}
                     </p>
                 </div>
             ) : (

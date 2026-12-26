@@ -193,7 +193,7 @@ export function BranchDetailView({ id }: BranchDetailViewProps) {
                                 <span>
                                     {branch.streetAddress}
                                     <span className="text-muted-foreground">
-                                        {' · '}
+                                        {' - '}
                                         {branch.city}
                                     </span>
                                 </span>

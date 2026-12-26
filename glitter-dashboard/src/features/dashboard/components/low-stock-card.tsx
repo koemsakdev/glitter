@@ -27,7 +27,7 @@ export function LowStockCard({ variants, outOfStockCount }: LowStockCardProps) {
                             {t('dashboard.lowStock.subtitle')}
                             {outOfStockCount > 0 && (
                                 <span className="ml-1 text-destructive">
-                  ·{' '}
+                  -{' '}
                                     {t('dashboard.lowStock.outOfStock').replace(
                                         '{count}',
                                         String(outOfStockCount),
@@ -87,7 +87,7 @@ export function LowStockCard({ variants, outOfStockCount }: LowStockCardProps) {
                                             <p className="truncate text-[11px] text-muted-foreground">
                                                 {[variant.size, variant.color]
                                                     .filter(Boolean)
-                                                    .join(' · ') || variant.variantSku}
+                                                    .join(' - ') || variant.variantSku}
                                             </p>
                                         </div>
                                     </div>
